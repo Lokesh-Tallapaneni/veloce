@@ -5,8 +5,18 @@ from __future__ import annotations
 import inspect
 
 from veloce._handler_plan import build_plan, get_plan_extension
-from veloce.contrib.mcp import _plan_facts  # noqa: F401 - import registers the provider
+from veloce.contrib.mcp import (  # noqa: F401 - import registers the provider
+    _plan_facts,
+    plan_bridge,
+)
 from veloce.contrib.mcp.plan_bridge import build_input_schema
+
+
+def test_every_all_entry_resolves_on_the_module():
+    # A name listed in `__all__` that isn't actually bound breaks `import *`
+    # and any introspection (dir(), doc generators) that trusts the list.
+    for name in plan_bridge.__all__:
+        getattr(plan_bridge, name)
 
 
 def test_variadic_positional_param_is_reported():
