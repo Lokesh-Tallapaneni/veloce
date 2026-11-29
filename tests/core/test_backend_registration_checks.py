@@ -66,6 +66,48 @@ def test_a_satisfying_object_passes_without_inheriting_anything():
     _require_backend(Duck(), CacheBackend, role="cache")
 
 
+def test_a_wrapped_async_method_is_not_mistaken_for_sync():
+    # A plain `functools.wraps` decorator (tracing, metrics, ...) returns the
+    # coroutine from a sync `def`, so `iscoroutinefunction` on the wrapper
+    # alone says no - the decorated method is still genuinely async.
+    import functools
+
+    def traced(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    class Traced:
+        @traced
+        async def get(self, key):
+            return None
+
+        @traced
+        async def set(self, key, value, ttl):
+            return None
+
+        @traced
+        async def delete(self, key):
+            return None
+
+    _require_backend(Traced(), CacheBackend, role="cache")
+
+
+def test_an_async_callable_object_is_not_mistaken_for_sync():
+    class AsyncCallable:
+        async def __call__(self, key):
+            return None
+
+    class CallableMethods:
+        get = AsyncCallable()
+        set = AsyncCallable()
+        delete = AsyncCallable()
+
+    _require_backend(CallableMethods(), CacheBackend, role="cache")
+
+
 # ── result cache ─────────────────────────────────────────────────────
 
 

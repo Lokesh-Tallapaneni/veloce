@@ -19,6 +19,7 @@ import importlib
 import inspect
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from veloce._internal import _is_async_callable
 from veloce.exceptions import BackendError
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -128,8 +129,8 @@ def _require_backend(
         attribute = getattr(obj, name, None)
         if not callable(attribute):
             missing.append(name)
-        elif inspect.iscoroutinefunction(members[name]) and not inspect.iscoroutinefunction(
-            attribute
+        elif inspect.iscoroutinefunction(members[name]) and not _is_async_callable(
+            inspect.unwrap(attribute)
         ):
             not_async.append(name)
     if missing or not_async:
