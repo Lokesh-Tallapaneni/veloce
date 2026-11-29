@@ -52,6 +52,7 @@ class StreamingResponse(Response):
         status_code: int = HTTP_200_OK,
         content_type: str = MIME_OCTET,
         headers: dict[str, str] | None = None,
+        *,
         coalesce: bool = True,
     ) -> None:
         super().__init__(

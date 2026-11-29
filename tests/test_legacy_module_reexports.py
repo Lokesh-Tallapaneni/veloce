@@ -15,21 +15,24 @@ import warnings
 
 import pytest
 
+import veloce.http.request as request_pkg
 from veloce._warnings import VeloceDeprecationWarning
+from veloce.http.datastructures import UploadFile as RealUploadFile
+from veloce.sessions import InMemorySessionStore as RealInMemorySessionStore
 
 
 def test_uploadfile_is_still_reachable_from_http_request():
     with pytest.warns(VeloceDeprecationWarning, match="datastructures"):
+        # Deferred: the warning must fire inside this context, not at collection.
         from veloce.http.request import UploadFile
-    from veloce.http.datastructures import UploadFile as RealUploadFile
 
     assert UploadFile is RealUploadFile
 
 
 def test_in_memory_session_store_is_still_reachable_from_middleware_sessions():
     with pytest.warns(VeloceDeprecationWarning, match="sessions"):
+        # Deferred: the warning must fire inside this context, not at collection.
         from veloce.middleware.sessions import InMemorySessionStore
-    from veloce.sessions import InMemorySessionStore as RealInMemorySessionStore
 
     assert InMemorySessionStore is RealInMemorySessionStore
 
@@ -42,8 +45,6 @@ def test_a_genuinely_missing_name_still_raises_import_error():
 def test_warnings_are_not_repeated_once_the_name_is_cached():
     # The first access warns and caches; a second access on the same already-
     # imported module must not warn again.
-    import veloce.http.request as request_pkg
-
     request_pkg.__dict__.pop("UploadFile", None)  # a sibling test may have cached it
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
