@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from veloce._internal import _reown_reexports
 from veloce.http.cache_control import CacheControl
 from veloce.http.datastructures import (
     URL,
@@ -65,6 +66,8 @@ __all__ = [
     "header_get",
     "header_present",
 ]
+
+_reown_reexports(__name__, __all__, globals())
 
 
 def __getattr__(name: str) -> Any:

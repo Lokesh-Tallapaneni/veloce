@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `__module__` on a re-exported class now names its public gateway (`veloce.HTTPBasic`), not the private leaf that defines it.
+
 ### Changed
 
 - Speed up WebSocket TEXT frame UTF-8 validation with the stdlib's incremental decoder. ([#371](https://github.com/Lokesh-Tallapaneni/veloce/pull/371))

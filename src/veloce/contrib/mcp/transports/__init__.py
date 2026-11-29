@@ -13,6 +13,7 @@ around.
 
 from __future__ import annotations
 
+from veloce._internal import _reown_reexports
 from veloce.contrib.mcp.transports.base import BidirectionalTransport, Transport
 from veloce.contrib.mcp.transports.http import register_http_transport
 from veloce.contrib.mcp.transports.session_store import SessionBackend, SessionRecord
@@ -30,3 +31,5 @@ __all__ = [
     "register_sse_transport",
     "serve_stdio",
 ]
+
+_reown_reexports(__name__, __all__, globals())

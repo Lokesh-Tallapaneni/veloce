@@ -15,6 +15,7 @@ reach it through the module path.
 
 from __future__ import annotations
 
+from veloce._internal import _reown_reexports
 from veloce.app.core import Veloce
 from veloce.app.dispatch import (
     _exc_handler_sig_cache as _exc_handler_sig_cache,  # veloce.app._exc_handler_sig_cache
@@ -23,3 +24,5 @@ from veloce.app.plugins import Plugin
 from veloce.app.urls import URLMap, URLRule
 
 __all__ = ["Plugin", "URLMap", "URLRule", "Veloce"]
+
+_reown_reexports(__name__, __all__, globals())

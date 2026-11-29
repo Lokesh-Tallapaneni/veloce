@@ -616,3 +616,50 @@ def test_the_private_return_records_are_still_accurate():
     live = set(_public_members_returning_private())
     stale = sorted(key for key in PRIVATE_RETURNS if key not in live)
     assert not stale, f"PRIVATE_RETURNS records members that no longer match: {stale}"
+
+
+def _outermost_gateway_exporting(name: str, dotted: str) -> str:
+    """The highest-level gateway in `dotted`'s own ancestry that still lists `name`.
+
+    Mirrors what `_reown_reexports` actually produces: an outer gateway
+    reowns everything it re-exports, including names a nested gateway already
+    claimed for itself, so whichever ancestor runs last - top-level `veloce`
+    first in line - wins.
+    """
+    if name in veloce.__all__:
+        return "veloce"
+    parts = dotted.split(".")
+    for end in range(2, len(parts) + 1):
+        ancestor = ".".join(parts[:end])
+        module = importlib.import_module(ancestor)
+        if name in getattr(module, "__all__", ()):
+            return ancestor
+    return dotted
+
+
+def test_a_reexported_class_reports_a_public_gateway_as___module__():
+    """A traceback or `pickle` names a path callers actually import from.
+
+    A re-exported class keeps the `__module__` of wherever it was defined
+    unless told otherwise, so without this a user importing `HTTPBasic` from
+    `veloce.security` sees `veloce.security.http` in every traceback and
+    `pickle`. httpx and anyio both patch this the same way. A name an
+    ancestor gateway also promotes (the top level, or a parent subpackage)
+    resolves there instead - the outermost documented path - rather than to
+    the specific module that re-exports it most narrowly.
+    """
+    mismatched = []
+    for init in sorted(PACKAGE_ROOT.rglob("__init__.py")):
+        rel = init.relative_to(PACKAGE_ROOT).parent
+        if rel == pathlib.Path("."):
+            continue
+        dotted = f"veloce.{'.'.join(rel.parts)}"
+        module = importlib.import_module(dotted)
+        for name in getattr(module, "__all__", []):
+            obj = getattr(module, name, None)
+            if not isinstance(obj, type):
+                continue
+            expected = _outermost_gateway_exporting(name, dotted)
+            if obj.__module__ != expected:
+                mismatched.append(f"{dotted}.{name} -> {obj.__module__} (want {expected})")
+    assert not mismatched, f"re-exported class, __module__ still the private leaf: {mismatched}"

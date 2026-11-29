@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from veloce._internal import _reown_reexports
 from veloce.contrib.mcp.capabilities.base import Capability
 from veloce.contrib.mcp.capabilities.concrete import (
     LoggingCapability,
@@ -17,3 +18,5 @@ __all__ = [
     "ResourcesCapability",
     "ToolsCapability",
 ]
+
+_reown_reexports(__name__, __all__, globals())
