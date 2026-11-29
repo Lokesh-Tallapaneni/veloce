@@ -35,6 +35,7 @@ from veloce.app.openapi import OpenAPIMixin
 from veloce.app.plugins import PluginsMixin
 from veloce.app.posture import PostureMixin
 from veloce.app.registration import RegistrationMixin
+from veloce.app.rsgi import RsgiMixin
 from veloce.app.serving import ServingMixin
 from veloce.app.templating import TemplatingMixin
 from veloce.app.testing import TestingMixin
@@ -104,6 +105,7 @@ class Veloce(
     PluginsMixin,
     PostureMixin,
     RegistrationMixin,
+    RsgiMixin,
     ServingMixin,
     TestingMixin,
     BackgroundTasksMixin,

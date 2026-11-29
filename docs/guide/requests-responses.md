@@ -509,7 +509,12 @@ assert resp.status_code == 200
 assert resp.json() == {"id": 1, "name": "Ada"}
 ```
 
-`response_model` also accepts `list[Model]` — each element is dumped.
+`response_model` also accepts `list[Model]` — each element is dumped. When
+every returned item is already an instance of the declared model, the whole
+list serializes in one pass; a model with a `datetime` or `Decimal` field
+anywhere in it (including nested) keeps the per-element path instead, since
+the native encoder would format those differently from the rest of Veloce's
+JSON output.
 
 It also accepts these filter flags:
 
@@ -571,6 +576,11 @@ registration does not take effect. Pass the flag to the route decorator.
 they are produced, without buffering the whole body. It accepts an async
 iterator **or** a plain sync generator. `str` chunks are encoded to UTF-8
 automatically.
+
+Chunks the generator produces without an `await` between them are batched
+into fewer writes; a generator that does `await` between `yield`s keeps its
+existing per-chunk delivery timing either way. Pass `coalesce=False` for one
+write per chunk regardless.
 
 ```python title="app.py"
 from veloce import Request, StreamingResponse, Veloce

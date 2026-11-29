@@ -48,7 +48,7 @@ class MCPTool(MCPDescriptor):
     dispatches_tools: bool = False
     """Set by a tool that dispatches OTHER tools; a signature cannot show that."""
     may_stream: bool = field(default=True, init=False, repr=False, compare=False)
-    """Read by `_needs_stream`; `init=False` so no caller can claim streamlessness."""
+    """Whether the tool can ever notify before its reply; read by `_needs_stream`."""
     route_dep_plans: list[Any] = field(default_factory=list)
     """Route-level `dependencies=`, run before the handler's own `Depends` graph."""
     route_info: Any = None
