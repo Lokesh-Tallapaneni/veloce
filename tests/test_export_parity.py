@@ -657,7 +657,15 @@ def test_a_reexported_class_reports_a_public_gateway_as___module__():
         module = importlib.import_module(dotted)
         for name in getattr(module, "__all__", []):
             obj = getattr(module, name, None)
+            # `isinstance(x, type)` is also true for a `Callable[...]` generic
+            # alias on Python 3.10 (`CallNext`), whose `__module__` doesn't
+            # move - not a class this guard is about, so excluded the same
+            # way `_reown_reexports` excludes it: by trying the write.
             if not isinstance(obj, type):
+                continue
+            try:
+                obj.__module__ = obj.__module__
+            except (AttributeError, TypeError):
                 continue
             expected = _outermost_gateway_exporting(name, dotted)
             if obj.__module__ != expected:

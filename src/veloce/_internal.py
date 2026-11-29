@@ -898,7 +898,12 @@ def _reown_reexports(module_name: str, names: Iterable[str], namespace: dict[str
             continue
         target = "veloce" if name in top_level else module_name
         if obj.__module__ != target:
-            obj.__module__ = target
+            # `isinstance(x, type)` is true for a `Callable[...]` generic
+            # alias on some Python versions (e.g. `CallNext`), whose
+            # `__module__` is read-only - harmless to skip, there's nothing
+            # here anyone imports it from besides its own definition anyway.
+            with contextlib.suppress(AttributeError, TypeError):
+                obj.__module__ = target
 
 
 def resolve_hint_target(obj: Any) -> Any:
