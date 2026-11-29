@@ -33,6 +33,7 @@ test_import_laziness.py
 test_in_body_import_discipline.py
 test_iter_routes_seam.py
 test_lazy_exports.py
+test_legacy_module_reexports.py
 test_mcp_error_channel_naming.py
 test_mcp_gateway_exports.py
 test_mcp_guide_claims.py

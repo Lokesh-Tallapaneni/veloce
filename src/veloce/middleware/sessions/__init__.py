@@ -11,6 +11,8 @@ are accepted on read until the old cookies age out.
 
 from __future__ import annotations
 
+from typing import Any
+
 from veloce.middleware.sessions._shared import (
     _CHUNK_SEP,
     _DEFAULT_MAX_COOKIE_CHUNKS,
@@ -36,3 +38,22 @@ __all__ = [
     "SessionMiddleware",
     "SessionMiddlewareBase",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """`InMemorySessionStore` kept reachable here - the flat module imported it too."""
+    if name == "InMemorySessionStore":
+        import warnings
+
+        from veloce._warnings import VeloceDeprecationWarning
+        from veloce.sessions import InMemorySessionStore
+
+        warnings.warn(
+            "Importing `InMemorySessionStore` from `veloce.middleware.sessions` is "
+            "deprecated; import it from `veloce.sessions` (or `veloce`) instead.",
+            VeloceDeprecationWarning,
+            stacklevel=2,
+        )
+        globals()["InMemorySessionStore"] = InMemorySessionStore
+        return InMemorySessionStore
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
