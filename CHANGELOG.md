@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `import veloce` resolves public names on first use, loading 2 modules instead of 99. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
-- Route options after `methods` in `add_route` and `route` are keyword-only. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
+- Route options after `methods` in `add_route` and `route` are keyword-only; pass them by name. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - Boolean parameters of public functions are keyword-only; pass them by name. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - `MCPError`, `MCPRequestError` and `ScaffoldError` derive from `VeloceError`. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - `Veloce.add_route` is inherited from `Router`; registration checks run in `_add_route_options`. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cached`, `ServerSessionMiddleware` and `RateLimitMiddleware` refuse a backend missing a required method, when it is passed. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - Assigning `app.json` refuses a provider without `dumps` and `loads`. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - `Finding` raises `ValueError` for a severity other than `error`, `warning` or `info`. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
-- Public functions and classes carry `Args`, `Returns` and `Raises` documentation. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
+- Many public functions and classes gained `Args`, `Returns` and `Raises` documentation. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 - Modules over 800 lines became packages or mixin modules with unchanged import paths. ([#368](https://github.com/Lokesh-Tallapaneni/veloce/pull/368))
 
 ## [0.23.0] - 2026-11-27
