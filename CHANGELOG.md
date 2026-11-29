@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `__module__` on a re-exported class now names its public gateway (`veloce.HTTPBasic`), not the private leaf that defines it.
+- `__module__` on a re-exported class now names its public gateway (`veloce.HTTPBasic`), not the private leaf that defines it. ([#373](https://github.com/Lokesh-Tallapaneni/veloce/pull/373))
 
 ### Changed
 
