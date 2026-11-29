@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from veloce._internal import _reown_reexports
 from veloce.security.api_key import APIKeyCookie, APIKeyHeader, APIKeyQuery
 from veloce.security.base import SecurityScheme
 from veloce.security.http import (
@@ -73,3 +74,5 @@ __all__ = [
     "make_reset_token",
     "check_reset_token",
 ]
+
+_reown_reexports(__name__, __all__, globals())

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from veloce._internal import _reown_reexports
+
 if TYPE_CHECKING:  # pragma: no cover
     from veloce.contrib.docs_ui import setup_openapi_routes
     from veloce.contrib.openapi import get_openapi_schema
@@ -57,6 +59,7 @@ def __getattr__(name: str) -> Any:
     import importlib
 
     value = getattr(importlib.import_module(module_name), name)
+    _reown_reexports(__name__, (name,), {name: value})
     globals()[name] = value
     return value
 

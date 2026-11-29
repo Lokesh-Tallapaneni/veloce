@@ -871,6 +871,41 @@ def _readd_route(
     )
 
 
+def _reown_reexports(module_name: str, names: Iterable[str], namespace: dict[str, Any]) -> None:
+    """Point every re-exported class in `names` back at its public gateway.
+
+    A class keeps the `__module__` of wherever it was actually defined unless
+    told otherwise, so a gateway's re-export left a traceback, `pickle`, or
+    generated docs showing the private leaf path instead of the one callers
+    actually import from. httpx and anyio both patch this the same way.
+
+    A name the top-level `veloce` package also promotes (`HTTPBasic` is both
+    `veloce.security.HTTPBasic` and `veloce.HTTPBasic`, the same object)
+    resolves to `"veloce"` instead - the documented primary form. A handful of
+    subpackages (`app`, `http`, `middleware`, `routing`, `security`) are
+    themselves imported from `veloce/__init__.py` before its own `__all__`
+    exists, so `veloce.__all__` is unreadable the first time this runs there;
+    falling back to this call's own `module_name` for that one case is safe
+    because `veloce/__init__.py` reowns everything in *its* `__all__` again,
+    unconditionally, once it finishes importing - after every subpackage.
+    """
+    import veloce
+
+    top_level = getattr(veloce, "__all__", ())
+    for name in names:
+        obj = namespace.get(name)
+        if not isinstance(obj, type):
+            continue
+        target = "veloce" if name in top_level else module_name
+        if obj.__module__ != target:
+            # `isinstance(x, type)` is true for a `Callable[...]` generic
+            # alias on some Python versions (e.g. `CallNext`), whose
+            # `__module__` is read-only - harmless to skip, there's nothing
+            # here anyone imports it from besides its own definition anyway.
+            with contextlib.suppress(AttributeError, TypeError):
+                obj.__module__ = target
+
+
 def resolve_hint_target(obj: Any) -> Any:
     """Return the object whose annotations describe `obj`'s call signature.
 

@@ -5,6 +5,7 @@ The feature guide is `docs/guide/mcp.md`; this gateway only re-exports.
 
 from __future__ import annotations
 
+from veloce._internal import _reown_reexports
 from veloce.contrib.mcp.auth import MCPAuth
 from veloce.contrib.mcp.authorization import (
     AccessToken,
@@ -170,3 +171,5 @@ __all__ = [
     # Schema
     "JSON_SCHEMA_DIALECT",
 ]
+
+_reown_reexports(__name__, __all__, globals())

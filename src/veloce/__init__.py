@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from veloce import status
+from veloce._internal import _reown_reexports
 from veloce._json import JSONBackend, use_json_backend
 from veloce._params import Body, Cookie, File, Form, Header, Path, Query
 from veloce._warnings import VeloceDeprecationWarning
@@ -540,6 +541,11 @@ __all__ = [
     "Cookie",
 ]
 
+# Runs after every eager import above, so a class a subpackage gateway already
+# reowned to itself (`HTTPBasic` -> `veloce.security`) is overridden here to
+# the form the docs actually lead with: `from veloce import HTTPBasic`.
+_reown_reexports(__name__, __all__, globals())
+
 
 # Each name maps to the module that defines it; resolved once per process.
 _LAZY_EXPORTS: dict[str, str] = {
@@ -590,5 +596,6 @@ def __getattr__(name: str) -> Any:
     import importlib
 
     value = getattr(importlib.import_module(module_name), name)
+    _reown_reexports(__name__, (name,), {name: value})
     globals()[name] = value
     return value
