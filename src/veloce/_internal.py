@@ -25,11 +25,13 @@ import hashlib
 import inspect
 import mimetypes
 import os
-import types
 import weakref
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar
+
+from veloce._coalesce import _coalesce as _coalesce
+from veloce._coalesce import _forward as _forward
 
 if TYPE_CHECKING:  # pragma: no cover
     from veloce.routing.router import RouteInfo, Router
@@ -341,101 +343,6 @@ def _encode_response_head(
     return parts
 
 
-@types.coroutine
-def _forward(yielded: Any) -> Any:
-    """Propagate one inner suspend point to the real event loop, verbatim.
-
-    Driving a coroutine by hand with `.send()`/`.throw()` surfaces the same raw
-    object a real `await` would have - typically a `Future` - so re-yielding it
-    here lets the surrounding event loop resume it exactly as it would have
-    resumed the producer directly; whatever comes back, a value or a thrown
-    exception such as cancellation, is what the producer gets next.
-    """
-    return (yield yielded)
-
-
-async def _coalesce(
-    stream: AsyncIterator[bytes | str], flush_at: int = 65536
-) -> AsyncIterator[bytes]:
-    """Batch `stream`'s chunks whenever the producer yields them without awaiting.
-
-    Each `__anext__()` is driven by hand: a chunk that arrives without the
-    producer ever suspending joins the current batch, so a plain loop with no
-    `await` between `yield`s - the common case - is written as one chunk
-    instead of many. The first real suspend flushes what has already been
-    produced, so a producer that does wait between chunks keeps its per-chunk
-    timing exactly as before.
-    """
-    agen = stream.__aiter__()
-    agen_aclose = getattr(agen, "aclose", None)
-    buf = bytearray()
-    try:
-        while True:
-            # `__anext__()` is only guaranteed to return *some* awaitable (the
-            # `AsyncIterator` protocol); `__await__()` is what every awaitable
-            # exposes as the actual `.send()`/`.throw()`-driveable iterator -
-            # for a native coroutine, a thin proxy with identical behaviour,
-            # for a bare `Future` or similar, the only way in at all.
-            coro = cast("Coroutine[Any, Any, bytes | str]", agen.__anext__().__await__())
-            value: Any = None
-            exc: BaseException | None = None
-            suspended = False
-            try:
-                while True:
-                    try:
-                        yielded = coro.throw(exc) if exc is not None else coro.send(value)
-                    except StopIteration as stop:
-                        chunk = stop.value
-                        break
-                    if not suspended:
-                        suspended = True
-                        if buf:
-                            yield bytes(buf)
-                            buf.clear()
-                    try:
-                        value = await _forward(yielded)
-                        exc = None
-                    except BaseException as caught:  # noqa: BLE001 - handed to the producer below
-                        exc = caught
-                        value = None
-            except StopAsyncIteration:
-                break
-            except GeneratorExit:
-                # Reached mid-drive: `coro` is still live, suspended inside
-                # the producer's own frame - closing it here, rather than
-                # leaving it for the `finally` below, is what actually
-                # unwinds that frame. `agen.aclose()` on a producer with a
-                # live, abandoned `asend()`/`__anext__()` handle raises
-                # "already running"; closing `coro` first is what empties
-                # that handle, so the `finally`'s `agen.aclose()` is then a
-                # safe no-op (already-closed async generators tolerate a
-                # second close).
-                with contextlib.suppress(StopIteration, GeneratorExit):
-                    coro.throw(GeneratorExit)
-                raise
-            except BaseException:
-                if buf:
-                    yield bytes(buf)
-                raise
-            if isinstance(chunk, str):
-                chunk = chunk.encode("utf-8")
-            buf += chunk
-            if len(buf) >= flush_at:
-                yield bytes(buf)
-                buf.clear()
-        if buf:
-            yield bytes(buf)
-    finally:
-        # Covers every path `coro.throw` above does not: normal exhaustion,
-        # a producer exception, and closing at either yield outside the
-        # inner `try`, where the last-read `coro` is already exhausted and
-        # `agen` itself - not `coro` - is what is still open. `aclose()` is
-        # an async-generator method, not a general `AsyncIterator` one; a
-        # plain class-based async iterator has nothing here to close.
-        if agen_aclose is not None:
-            await agen_aclose()
-
-
 async def _write_chunked(
     transport: Any,
     stream: AsyncIterator[bytes],
@@ -577,7 +484,7 @@ def _check_async(fn: Callable[..., Any]) -> bool:
     if inspect.iscoroutinefunction(fn):
         return True
     # The bound `__call__`: `callable()` says nothing about `async def`.
-    call = getattr(fn, "__call__", None)  # noqa: B004
+    call = getattr(fn, "__call__", None)  # noqa: B004 - __call__ is looked up dynamically to tell callables from classes
     return call is not None and inspect.iscoroutinefunction(call)
 
 
@@ -816,59 +723,12 @@ def _readd_route(
 ) -> None:
     """Re-register `info` onto `target` under `full_path`/`endpoint`.
 
-    The `RouteInfo`-to-`add_route` field mapping, in one place so a new
-    `RouteInfo` field is forwarded on every re-registration path. Shared by
+    The field mapping lives on `RouteOptions.from_info`, so a new field is
+    forwarded on every re-registration path. Shared by
     blueprint splicing and nested blueprint composition, both of which sit
     outside `routing/`.
     """
-    target.add_route(
-        path=full_path,
-        handler=info.handler,
-        methods=methods,
-        strict_slashes=info.strict_slashes,
-        dependencies=info.dependencies,
-        response_model=info.response_model,
-        tags=info.tags,
-        summary=info.summary,
-        name=endpoint,
-        description=info.description,
-        deprecated=info.deprecated,
-        response_description=info.response_description,
-        status_code=info.status_code,
-        response_class=info.response_class,
-        response_model_include=info.response_model_include,
-        response_model_exclude=info.response_model_exclude,
-        response_model_exclude_unset=info.response_model_exclude_unset,
-        response_model_exclude_defaults=info.response_model_exclude_defaults,
-        response_model_by_alias=info.response_model_by_alias,
-        response_model_exclude_none=info.response_model_exclude_none,
-        include_in_schema=info.include_in_schema,
-        responses=info.responses,
-        operation_id=info.operation_id,
-        openapi_extra=info.openapi_extra,
-        defaults=info.defaults,
-        callbacks=info.callbacks,
-        subdomain=info.subdomain,
-        host=info.host,
-        expose_as_mcp_tool=info.expose_as_mcp_tool,
-        mcp_description=info.mcp_description,
-        expose_as_mcp_resource=info.expose_as_mcp_resource,
-        mcp_resource_uri=info.mcp_resource_uri,
-        mcp_resource_mime_type=info.mcp_resource_mime_type,
-        mcp_resource_size=info.mcp_resource_size,
-        mcp_resource_annotations=info.mcp_resource_annotations,
-        mcp_meta=info.mcp_meta,
-        stream=info.stream,
-        mcp_scopes=list(info.mcp_scopes) if info.mcp_scopes else None,
-        mcp_icons=info.mcp_icons,
-        mcp_task_support=info.mcp_task_support,
-        mcp_annotations=info.mcp_annotations,
-        exclude_middleware=(
-            [*info.excluded_middleware[0], *info.excluded_middleware[1]]
-            if info.excluded_middleware
-            else None
-        ),
-    )
+    target._add_route_from_info(full_path, methods, info, endpoint)
 
 
 def resolve_hint_target(obj: Any) -> Any:

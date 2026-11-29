@@ -20,6 +20,13 @@ from veloce.websocket import _Utf8Validator
 pytestmark = pytest.mark.fuzz
 
 
+def test_it_is_backed_by_the_stdlib_incremental_decoder_not_the_automaton():
+    # The differential tests above only prove output-equivalence - the old
+    # automaton already matches the reference oracle byte-for-byte, so they
+    # cannot tell the two implementations apart. This pins the mechanism.
+    assert _Utf8Validator.__slots__ == ("_decoder",)
+
+
 class _ReferenceUtf8Validator:
     """The automaton `_Utf8Validator` used to be, kept here as a fuzz oracle."""
 

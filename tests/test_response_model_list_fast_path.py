@@ -17,6 +17,7 @@ import datetime
 from pydantic import BaseModel, Field
 
 from veloce import Veloce
+from veloce.app.dispatch_response import _PreEncodedJSON
 from veloce.testclient import TestClient
 
 
@@ -43,6 +44,27 @@ def _app(model, payload, **route_kwargs) -> Veloce:
         return payload
 
     return app
+
+
+def test_homogeneous_instances_actually_take_the_fast_path():
+    # A black-box status/body assertion alone can't tell the fast path ran -
+    # the per-item path produces identical bytes for this case. This pins
+    # the mechanism, not just the output.
+    app = _app(list[Plain], [Plain(id=1, name="a"), Plain(id=2, name="b")])
+    match = app.match("GET", "/items")
+    result = app._apply_response_model([Plain(id=1, name="a")], match.route_info)
+    assert isinstance(result, _PreEncodedJSON)
+
+
+def test_a_model_with_a_date_field_does_not_take_the_fast_path():
+    # dump_json_matches_model_dump excludes this - pydantic-core's native
+    # writer formats a date differently than model_dump()'s per-item path.
+    app = _app(list[WithDate], [])
+    match = app.match("GET", "/items")
+    result = app._apply_response_model(
+        [WithDate(id=1, born=datetime.date(2020, 1, 1))], match.route_info
+    )
+    assert not isinstance(result, _PreEncodedJSON)
 
 
 def test_homogeneous_instances_take_the_fast_path_and_match_the_slow_one():
