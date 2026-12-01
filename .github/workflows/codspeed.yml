@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
 
@@ -57,7 +57,7 @@ jobs:
       # regression is visible. It cannot see system calls, which is why the
       # thread-crossing benchmarks are excluded here and measured below.
       - name: Run benchmarks (CPU simulation)
-        uses: CodSpeedHQ/action@78102a468f96d8e0ccb92d0ec49425753fc42062 # v5.6.0
+        uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: simulation
           # `benchmarks/` sits outside `testpaths`, so it is only ever
@@ -73,7 +73,7 @@ jobs:
       # restores the per-instance dict and shows up here as a step change,
       # while both timing instruments stay flat.
       - name: Run benchmarks (memory)
-        uses: CodSpeedHQ/action@78102a468f96d8e0ccb92d0ec49425753fc42062 # v5.6.0
+        uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: memory
           run: uv run pytest benchmarks/memory --codspeed
@@ -115,7 +115,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
 
@@ -123,7 +123,7 @@ jobs:
         run: uv sync --all-extras --dev
 
       - name: Run benchmarks (wall time)
-        uses: CodSpeedHQ/action@78102a468f96d8e0ccb92d0ec49425753fc42062 # v5.6.0
+        uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: walltime
           run: uv run pytest benchmarks/walltime --codspeed
