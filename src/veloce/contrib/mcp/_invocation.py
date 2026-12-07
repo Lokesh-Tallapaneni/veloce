@@ -66,6 +66,20 @@ def _argument_error_text(errors: Any) -> str:
     return f"Invalid arguments - {joined}"
 
 
+def _undeclared_arguments(tool: MCPTool, arguments: dict[str, Any]) -> list[str]:
+    """Names in `arguments` the tool's schema never declared, when it is closed.
+
+    `additionalProperties: False` is only advertised under
+    `MCP_CLOSED_INPUT_SCHEMAS`; an open schema (the default) never rejects
+    this - a strict client already refuses locally, but nothing stops a
+    non-strict one from sending it anyway.
+    """
+    if tool.input_schema.get("additionalProperties") is not False:
+        return []
+    known = tool.input_schema.get("properties") or {}
+    return [name for name in arguments if name not in known]
+
+
 def _resolve_log_level(session: Any) -> str | None:
     """Resolve the level this call's notifications are filtered against.
 
@@ -330,6 +344,11 @@ class InvocationMixin:
         coercion or a failed model validation to one. The handler call lives
         outside that guard, so a `TypeError` from the handler body propagates.
         """
+        undeclared = _undeclared_arguments(tool, arguments)
+        if undeclared:
+            names = ", ".join(sorted(undeclared))
+            raise _InvalidArgumentsError(f"Unexpected argument(s): {names}")
+
         # HTTP precedence: explicit argument > route default > Python default.
         route_info = tool.route_info
         route_defaults = route_info.defaults if route_info is not None else None

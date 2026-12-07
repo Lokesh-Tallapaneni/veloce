@@ -80,6 +80,7 @@ The defaults are:
 | `MCP_CALL_TIMEOUT` | `None` | Per-call wall-clock budget in seconds for an MCP tool; `None` is unbounded. |
 | `MCP_ENFORCE_LIFECYCLE` | `False` | Require the MCP `initialize` handshake before any other request on a stateful connection. |
 | `MCP_RESOURCE_SUBSCRIPTIONS` | `False` | Advertise and serve MCP resource subscriptions. |
+| `MCP_CLOSED_INPUT_SCHEMAS` | `False` | Advertise every MCP tool's input schema as closed, and refuse a call that supplies an argument the tool never declared. |
 | `GRACEFUL_DRAIN_TIMEOUT` | `30` | Seconds shutdown waits for in-flight requests to finish. Runs before `GRACEFUL_TASK_TIMEOUT`, so a container's termination grace period must cover both. |
 | `WEBSOCKET_IDLE_TIMEOUT` | `None` | Seconds a WebSocket may sit idle before it is closed with `1001 Going Away`. `None` disables it. A handler's `set_idle_timeout()` overrides it. |
 

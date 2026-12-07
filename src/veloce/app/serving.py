@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
+import logging
 import signal
 import socket
 import ssl
@@ -186,12 +187,13 @@ class ServingMixin(AppHost):
         doubles up on an app that called `instrument_access_log` itself.
         """
         # Deferred to keep the layering: `app/` is core, `observability` is not.
-        from veloce.observability import instrument_access_log
+        from veloce.observability import _ensure_console_handler, instrument_access_log
 
         # Asked of the hook, not its module, so a user's own log suppresses this.
         for hook in self._instrumentation:
             if getattr(hook, "is_access_log", False):
                 return
+        _ensure_console_handler(logging.getLogger("veloce.access"))
         instrument_access_log(cast("Veloce", self))
 
     @staticmethod

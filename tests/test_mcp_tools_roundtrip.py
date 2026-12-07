@@ -169,6 +169,87 @@ def test_missing_required_argument_is_an_in_band_tool_error():
     assert "b" in out[0]["result"]["content"][0]["text"]
 
 
+def test_an_undeclared_argument_is_accepted_by_default():
+    """The control: without MCP_CLOSED_INPUT_SCHEMAS, nothing enforces the schema."""
+    app = Veloce(openapi_url=None)
+
+    @app.mcp_tool(description="Add two integers")
+    async def add(a: int, b: int) -> int:
+        return a + b
+
+    pipe = Pipe(_server(app))
+    pipe.feed(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "add", "arguments": {"a": 1, "b": 2, "c": 99}},
+        }
+    )
+    out = asyncio.run(pipe.run())
+    assert out[0]["result"]["content"][0]["text"] == "3"
+
+
+def test_closed_input_schemas_advertises_additional_properties_false():
+    app = Veloce(openapi_url=None)
+    app.config["MCP_CLOSED_INPUT_SCHEMAS"] = True
+
+    @app.mcp_tool(description="Add two integers")
+    async def add(a: int, b: int) -> int:
+        return a + b
+
+    pipe = Pipe(_server(app))
+    pipe.feed({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+    out = asyncio.run(pipe.run())
+    schema = out[0]["result"]["tools"][0]["inputSchema"]
+    assert schema["additionalProperties"] is False
+
+
+def test_closed_input_schemas_refuses_an_undeclared_argument_in_band():
+    """Refused as a tool execution error, the same channel a missing one uses."""
+    app = Veloce(openapi_url=None)
+    app.config["MCP_CLOSED_INPUT_SCHEMAS"] = True
+
+    @app.mcp_tool(description="Add two integers")
+    async def add(a: int, b: int) -> int:
+        return a + b
+
+    pipe = Pipe(_server(app))
+    pipe.feed(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "add", "arguments": {"a": 1, "b": 2, "c": 99}},
+        }
+    )
+    out = asyncio.run(pipe.run())
+    assert out[0]["result"]["isError"] is True
+    assert "c" in out[0]["result"]["content"][0]["text"]
+
+
+def test_closed_input_schemas_still_accepts_a_fully_declared_call():
+    """The control: closing the schema does not reject legitimate calls."""
+    app = Veloce(openapi_url=None)
+    app.config["MCP_CLOSED_INPUT_SCHEMAS"] = True
+
+    @app.mcp_tool(description="Add two integers")
+    async def add(a: int, b: int) -> int:
+        return a + b
+
+    pipe = Pipe(_server(app))
+    pipe.feed(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "add", "arguments": {"a": 1, "b": 2}},
+        }
+    )
+    out = asyncio.run(pipe.run())
+    assert out[0]["result"]["content"][0]["text"] == "3"
+
+
 def test_handler_internal_type_error_is_in_band():
     """A TypeError raised inside the handler body is an in-band tool error."""
     app = Veloce(openapi_url=None)

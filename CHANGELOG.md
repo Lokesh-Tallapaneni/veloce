@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `RequestIDMiddleware` no longer overwrites a request id already carried onto a replayed MCP tool call.
+- `MCP_CLOSED_INPUT_SCHEMAS` advertises every MCP tool's input schema as closed and refuses an undeclared call argument.
+
+### Fixed
+
+- `instrument_access_log` no longer adds its own handler by default, so a request is no longer logged twice when the application already has one.
+### Fixed
+
+- `MCPTool.may_stream` no longer treats every route with `dependencies=[...]` as reaching the context; it checks each dependency's own plan.
 
 ### Changed
 
