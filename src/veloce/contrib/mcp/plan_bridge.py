@@ -133,6 +133,7 @@ def build_input_schema(
     path_template: str | None = None,
     *,
     dependency_inputs: dict[str, _Slot] | None = None,
+    closed: bool = False,
 ) -> dict[str, Any]:
     """Build the MCP tool input JSON Schema from a handler plan.
 
@@ -148,6 +149,10 @@ def build_input_schema(
     `path_template` is the backing route's path; its parameters are part of the
     call's contract whether or not a signature names them, so a placeholder no
     slot declares is advertised from the route itself.
+
+    `closed` advertises `additionalProperties: false`, so a strict client can
+    refuse an undeclared argument itself instead of learning only from a
+    tool-execution error; `_bind_and_call` enforces the same rule server-side.
     """
     facts = get_plan_extension(plan, "mcp")
     if facts is not None and facts.variadic_param is not None:
@@ -173,6 +178,8 @@ def build_input_schema(
     }
     if required:
         schema["required"] = required
+    if closed:
+        schema["additionalProperties"] = False
 
     defs = _collect_defs(schema, schemas_registry)
     if defs:

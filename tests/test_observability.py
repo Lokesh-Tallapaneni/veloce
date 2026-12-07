@@ -263,3 +263,23 @@ def test_a_restored_logger_still_emits():
     finally:
         logger.removeHandler(captured)
         logger.setLevel(logging.NOTSET)
+
+
+def test_instrument_access_log_does_not_add_a_handler_by_default():
+    """A library configures its own logger's level, but not its handlers.
+
+    `instrument_access_log(app)` with no `logger=` used to call
+    `logging.StreamHandler()` onto the shared `veloce.access` logger the first
+    time it ran, so a record also reached whatever handler the application's
+    own root logger already had - once through the application's own handler,
+    once more through this one, both from a single request.
+    """
+    access_logger = logging.getLogger("veloce.access")
+    restore = (list(access_logger.handlers), access_logger.level, access_logger.propagate)
+    access_logger.handlers.clear()
+    try:
+        app = _app()
+        instrument_access_log(app)
+        assert access_logger.handlers == []
+    finally:
+        access_logger.handlers[:], access_logger.level, access_logger.propagate = restore

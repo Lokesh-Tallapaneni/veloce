@@ -58,17 +58,33 @@ def _json_payload(
 
 
 def _default_access_logger() -> logging.Logger:
-    """Resolve the ``veloce.access`` logger, bootstrapping a handler once."""
+    """Resolve the ``veloce.access`` logger.
+
+    Sets a default level so the logger is not silently NOTSET, but adds no
+    handler: a library attaching its own means every record also reaches
+    whatever handler the application's root logger already has, logging
+    each request twice. The dev server's console output adds its own handler
+    separately, for exactly the one case where nothing else would be listening.
+    """
     logger = logging.getLogger("veloce.access")
-    if not logger.handlers:
-        handler = logging.StreamHandler()
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
-        )
-        logger.addHandler(handler)
     if logger.level == logging.NOTSET:
         logger.setLevel(logging.INFO)
     return logger
+
+
+def _ensure_console_handler(logger: logging.Logger) -> None:
+    """Attach a stderr handler if `logger` has none - the dev server's own need.
+
+    `app.run(access_log=True)` has no application-configured logging to fall
+    back on, so without this its access log is silently swallowed.
+    """
+    if logger.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    )
+    logger.addHandler(handler)
 
 
 def _register_access_log(

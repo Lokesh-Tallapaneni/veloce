@@ -270,6 +270,7 @@ class Config(dict[str, Any]):
             "MCP_CALL_TIMEOUT": None,
             "MCP_ENFORCE_LIFECYCLE": False,
             "MCP_RESOURCE_SUBSCRIPTIONS": False,
+            "MCP_CLOSED_INPUT_SCHEMAS": False,
             # Seconds a cancelled `app.spawn(...)` task is awaited on shutdown.
             "GRACEFUL_TASK_TIMEOUT": 10,
             # Seconds shutdown waits for in-flight requests; runs in sequence
