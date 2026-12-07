@@ -87,7 +87,7 @@ class MCPTool(MCPDescriptor):
         self.may_stream = (
             self.dispatches_tools
             or _plan_reaches_context(self.plan)
-            or any(_plan_reaches_context(dep) for dep in self.route_dep_plans)
+            or any(_plan_reaches_context(dep.sub_plan) for dep in self.route_dep_plans)
         )
 
 
