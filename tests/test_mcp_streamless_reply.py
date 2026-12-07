@@ -28,6 +28,7 @@ from veloce import AsyncTestClient, Depends, Veloce
 from veloce._handler_plan import build_plan
 from veloce.contrib.mcp.context import MCPContext
 from veloce.contrib.mcp.registry import MCPTool
+from veloce.contrib.mcp.server import MCPServer
 from veloce.contrib.mcp.toolsearch import _meta_tool
 from veloce.contrib.mcp.transports import http as mcp_http
 from veloce.testclient import TestClient
@@ -260,3 +261,49 @@ def test_an_ordinary_streamless_tool_is_not_marked_as_dispatching():
     )
     assert tool.dispatches_tools is False
     assert tool.may_stream is False
+
+
+def test_a_route_dependency_that_cannot_reach_the_context_does_not_force_streaming():
+    """A route-level `dependencies=[...]` entry is a `_Slot`, not a plan.
+
+    `_plan_reaches_context` walks a `HandlerPlan`'s `.slots`; a bare `_Slot`
+    has none, so checking the slot itself rather than `slot.sub_plan` hits
+    the "unwalkable, assume streaming" fallback for every route dependency,
+    regardless of what it actually depends on.
+    """
+    app = Veloce(title="Streamless", version="1.0.0", openapi_url=None)
+
+    async def guard() -> bool:
+        return True
+
+    @app.get(
+        "/guarded",
+        dependencies=[Depends(guard)],
+        expose_as_mcp_tool=True,
+        mcp_description="A route dependency that never reaches the context",
+    )
+    async def guarded(x: int = 1) -> dict:
+        return {"x": x}
+
+    tool = MCPServer(app).registry.tools["guarded"]
+    assert tool.may_stream is False
+
+
+def test_a_route_dependency_that_does_reach_the_context_still_forces_streaming():
+    """The control: a route dependency genuinely reaching the context still counts."""
+    app = Veloce(title="Streamless", version="1.0.0", openapi_url=None)
+
+    async def logs_something(ctx: MCPContext) -> bool:
+        return True
+
+    @app.get(
+        "/noisy-guard",
+        dependencies=[Depends(logs_something)],
+        expose_as_mcp_tool=True,
+        mcp_description="A route dependency that reaches the context",
+    )
+    async def noisy_guard(x: int = 1) -> dict:
+        return {"x": x}
+
+    tool = MCPServer(app).registry.tools["noisy_guard"]
+    assert tool.may_stream is True
