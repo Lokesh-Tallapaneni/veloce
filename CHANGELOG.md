@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `MCP_CLOSED_INPUT_SCHEMAS` advertises every MCP tool's input schema as closed and refuses an undeclared call argument.
+
+### Fixed
+
+- `instrument_access_log` no longer adds its own handler by default, so a request is no longer logged twice when the application already has one.
+
 ### Changed
 
 - Speed up WebSocket TEXT frame UTF-8 validation with the stdlib's incremental decoder. ([#371](https://github.com/Lokesh-Tallapaneni/veloce/pull/371))

@@ -223,6 +223,7 @@ def _register_explicit_tool(
     annotations: dict[str, Any] | None = None,
     meta: dict[str, Any] | None = None,
     version: str | None = None,
+    closed: bool = False,
 ) -> None:
     """Add an `@app.mcp_tool`-registered handler to `registry`."""
     base = name or handler.__name__
@@ -230,7 +231,9 @@ def _register_explicit_tool(
     desc = require_mcp_description(tool_name, description)
     plan = build_plan(handler)
     dependency_inputs: dict[str, Any] = {}
-    schema = build_input_schema(plan, registry.schemas, dependency_inputs=dependency_inputs)
+    schema = build_input_schema(
+        plan, registry.schemas, dependency_inputs=dependency_inputs, closed=closed
+    )
     output_schema, output_model = _output_schema_for(handler, None, registry.schemas)
     registry.add(
         MCPTool(
@@ -254,13 +257,19 @@ def _register_explicit_tool(
 
 
 def _tool_from_route(
-    info: Any, methods: list[str], schemas_registry: dict[str, dict[str, Any]]
+    info: Any,
+    methods: list[str],
+    schemas_registry: dict[str, dict[str, Any]],
+    *,
+    closed: bool = False,
 ) -> MCPTool:
     """Build the `MCPTool` for one exposed route.
 
     Shared with the resource registry, so both derive the name, schemas and
     route-replay fields one way. `methods` is the route's full verb set: its
     leading verb drives the synthetic request method, the whole set the hints.
+    `closed` only applies through `build_registry`'s own tools - a resource's
+    URI template params are a different contract, not `MCP_CLOSED_INPUT_SCHEMAS`'s.
     """
     tool_name = _tool_name_from_route_name(info.name)
     desc = require_mcp_description(tool_name, info.mcp_description)
@@ -271,7 +280,11 @@ def _tool_from_route(
     )
     dependency_inputs: dict[str, Any] = {}
     schema = build_input_schema(
-        plan, schemas_registry, info.path_template, dependency_inputs=dependency_inputs
+        plan,
+        schemas_registry,
+        info.path_template,
+        dependency_inputs=dependency_inputs,
+        closed=closed,
     )
     output_schema, output_model = _output_schema_for(info.handler, info, schemas_registry)
     return MCPTool(
@@ -300,6 +313,8 @@ def _tool_from_route(
 def build_registry(app: Any) -> ToolRegistry:
     """Assemble the tool registry from explicit tools plus exposed routes."""
     registry = ToolRegistry()
+    config = getattr(app, "config", None)
+    closed = bool(config.get("MCP_CLOSED_INPUT_SCHEMAS")) if config is not None else False
 
     for tool in getattr(app, "_mcp_tools", ()):
         _register_explicit_tool(
@@ -315,6 +330,7 @@ def build_registry(app: Any) -> ToolRegistry:
             annotations=tool.annotations,
             meta=tool.meta,
             version=tool.version,
+            closed=closed,
         )
 
     # Hidden routes are walked too; WebSocket routes have no tool shape. A
@@ -331,7 +347,9 @@ def build_registry(app: Any) -> ToolRegistry:
         methods_by_route[route_id].append(method)
 
     for route_id, info in exposed.items():
-        registry.add(_tool_from_route(info, methods_by_route[route_id], registry.schemas))
+        registry.add(
+            _tool_from_route(info, methods_by_route[route_id], registry.schemas, closed=closed)
+        )
 
     for proxied in getattr(app, "_mcp_prebuilt_tools", ()):
         registry.add(proxied)
