@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import TYPE_CHECKING, Any
 
@@ -1018,6 +1019,21 @@ class Request:
         `mount_mcp(..., exclude_middleware=[...])`.
         """
         return bool(self._state.get("_mcp")) if self._state else False
+
+    @property
+    def request_id(self) -> str:
+        """Return this request's correlation id, generating one if none exists.
+
+        `RequestIDMiddleware` sets `_state["request_id"]` from an inbound
+        header or a fresh one; without it, the first read here generates and
+        caches one so every later read - including one from a nested MCP
+        tool call replaying this request - sees the same value.
+        """
+        request_id = self._state.get("request_id")
+        if request_id is None:
+            request_id = str(uuid.uuid4())
+            self._state["request_id"] = request_id
+        return request_id
 
     @property
     def blueprint(self) -> str | None:

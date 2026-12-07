@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import time
-import uuid
 from typing import TYPE_CHECKING
 
 from veloce._constants import HEADER_X_REQUEST_ID
@@ -88,14 +87,19 @@ class RequestIDMiddleware(Middleware):
         self._header_name_lower = header_name.lower()
 
     async def process_request(self, request: Request) -> Response | None:
-        """Attach a unique request ID to each request."""
+        """Attach a unique request ID to each request.
+
+        An inbound header always wins. Otherwise this defers to
+        `request.request_id` rather than generating its own: a replayed MCP
+        tool call already carried the carrier request's id onto `_state`, and
+        reading the property leaves it as-is instead of replacing it.
+        """
         # Reflected into the response header, so a CR/LF/NUL value is replaced.
         inbound = request.headers.get(self._header_name_lower)
         if inbound and not _header_value_has_crlf(inbound):
-            request_id = inbound
+            request._state["request_id"] = inbound
         else:
-            request_id = str(uuid.uuid4())
-        request._state["request_id"] = request_id
+            _ = request.request_id  # generates and caches one, unless already set
         return None
 
     async def process_response(self, request: Request, response: Response) -> Response:

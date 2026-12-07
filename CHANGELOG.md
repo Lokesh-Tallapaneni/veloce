@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `request.request_id` reads or lazily generates a correlation id, and a replayed MCP tool call inherits the carrying request's one.
+
+### Fixed
+
+- `RequestIDMiddleware` no longer overwrites a request id already carried onto a replayed MCP tool call.
 - `MCP_CLOSED_INPUT_SCHEMAS` advertises every MCP tool's input schema as closed and refuses an undeclared call argument.
 
 ### Fixed
