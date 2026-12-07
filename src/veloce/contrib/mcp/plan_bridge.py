@@ -834,7 +834,7 @@ def _scalar_str(value: Any) -> str | None:
     return None
 
 
-def _carrier_scope() -> dict[str, Any] | None:
+def _carrier_scope(carrier: Request | None) -> dict[str, Any] | None:
     """Build an ASGI-shaped scope carrying the peer, or `None` off-transport.
 
     A replayed request has no socket of its own, so without this everything
@@ -843,7 +843,6 @@ def _carrier_scope() -> dict[str, Any] | None:
     correction carries over. Only the peer crosses: copying headers would let a
     credential presented to the transport be re-read by a `Security` scheme.
     """
-    carrier = _current_request_var.get()
     if carrier is None:
         return None
     host = carrier.client_host
@@ -867,15 +866,23 @@ def _build_request(
     The tool `arguments` are seeded onto the request's value sources, which lets
     the same argument satisfy a `Query(...)` / `Body(...)` parameter declared
     inside a `Depends` sub-plan.
+
+    The carrier's `request_id` propagates too, so a log line from inside the
+    tool call correlates with the `POST /mcp` request that carried it - the
+    same reasoning as the peer, minus the credential concern since an id is
+    not a credential.
     """
+    carrier = _current_request_var.get()
     request = Request(
         method=method if method is not None else "MCP",
         path=path if path is not None else f"/mcp/{tool_name}",
         query_string="",
         headers=[],
         body=b"",
-        scope=_carrier_scope(),
+        scope=_carrier_scope(carrier),
     )
+    if carrier is not None:
+        request._state["request_id"] = carrier.request_id
     if not arguments:
         return request
 

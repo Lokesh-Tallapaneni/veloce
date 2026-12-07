@@ -40,6 +40,9 @@ async def inspect(request: Request):
 - `request.client` is an `Address(host, port)` or `None` for synthetic requests.
 - `request.state` is a per-request scratch namespace — use `request.state.foo`
   for your own data, never a bare attribute on `request`.
+- `request.request_id` is a correlation id for log lines: whatever
+  [`RequestIDMiddleware`](middleware.md) assigned from an inbound header, or
+  one generated and cached on first read if nothing did.
 
 ### Client IP
 

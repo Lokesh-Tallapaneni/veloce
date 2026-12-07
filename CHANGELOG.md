@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `request.request_id` reads or lazily generates a correlation id, and a replayed MCP tool call inherits the carrying request's one.
+
+### Fixed
+
+- `RequestIDMiddleware` no longer overwrites a request id already carried onto a replayed MCP tool call.
+
 ### Changed
 
 - Speed up WebSocket TEXT frame UTF-8 validation with the stdlib's incremental decoder. ([#371](https://github.com/Lokesh-Tallapaneni/veloce/pull/371))

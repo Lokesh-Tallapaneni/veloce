@@ -141,6 +141,11 @@ the HTTP endpoint.
     launched by, and serves, exactly one local client; put the limit at the
     process level rather than per-caller.
 
+`request.request_id` on a replayed call is the carrying request's own id — the
+one [`RequestIDMiddleware`](middleware.md) assigned, or one generated on first
+read if nothing did — so a log line inside the tool call correlates with the
+`POST /mcp` request that carried it, the same way `request.client_host` does.
+
 Headers are a separate matter and are deliberately **not** inherited. A replayed
 request has no headers at all, so a credential presented to the transport is
 never re-read by the route's own `Security` scheme, and a tool argument can
