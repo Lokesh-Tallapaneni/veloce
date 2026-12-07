@@ -6,37 +6,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-07
+
 ### Added
 
-- `request.request_id` reads or lazily generates a correlation id, and a replayed MCP tool call inherits the carrying request's one.
-
-### Fixed
-
-- `RequestIDMiddleware` no longer overwrites a request id already carried onto a replayed MCP tool call.
-- `MCP_CLOSED_INPUT_SCHEMAS` advertises every MCP tool's input schema as closed and refuses an undeclared call argument.
-
-### Fixed
-
-- `instrument_access_log` no longer adds its own handler by default, so a request is no longer logged twice when the application already has one.
-### Fixed
-
-- `MCPTool.may_stream` no longer treats every route with `dependencies=[...]` as reaching the context; it checks each dependency's own plan.
-
-### Changed
-
-- Speed up WebSocket TEXT frame UTF-8 validation with the stdlib's incremental decoder. ([#371](https://github.com/Lokesh-Tallapaneni/veloce/pull/371))
-- `list[Model]` responses serialize in one pass through pydantic-core; a model using `datetime`, `Decimal`, `bytes`, `timedelta`, or `set` keeps the per-item path. ([#370](https://github.com/Lokesh-Tallapaneni/veloce/pull/370))
-### Added
-
+- `request.request_id` reads or lazily generates a correlation id, and a replayed MCP tool call inherits the carrying request's one. ([#377](https://github.com/Lokesh-Tallapaneni/veloce/pull/377))
+- `MCP_CLOSED_INPUT_SCHEMAS` advertises every MCP tool's input schema as closed and refuses an undeclared call argument. ([#376](https://github.com/Lokesh-Tallapaneni/veloce/pull/376))
 - Add a native RSGI server entry point (`__rsgi__`) alongside the ASGI one. ([#372](https://github.com/Lokesh-Tallapaneni/veloce/pull/372))
 - `StreamingResponse(..., coalesce=False)` opts a producer out of chunk batching, for one write per chunk. ([#369](https://github.com/Lokesh-Tallapaneni/veloce/pull/369))
 
 ### Changed
 
+- Speed up WebSocket TEXT frame UTF-8 validation with the stdlib's incremental decoder. ([#371](https://github.com/Lokesh-Tallapaneni/veloce/pull/371))
+- `list[Model]` responses serialize in one pass through pydantic-core; a model using `datetime`, `Decimal`, `bytes`, `timedelta`, or `set` keeps the per-item path. ([#370](https://github.com/Lokesh-Tallapaneni/veloce/pull/370))
 - Batch a streamed or SSE response's chunks when the producer doesn't await between them. ([#369](https://github.com/Lokesh-Tallapaneni/veloce/pull/369))
-### Changed
-
 - Reply to a Streamable HTTP request as JSON unless the call notifies first. ([#367](https://github.com/Lokesh-Tallapaneni/veloce/pull/367))
+
+### Fixed
+
+- `RequestIDMiddleware` no longer overwrites a request id already carried onto a replayed MCP tool call. ([#377](https://github.com/Lokesh-Tallapaneni/veloce/pull/377))
+- `instrument_access_log` no longer adds its own handler by default, so a request is no longer logged twice when the application already has one. ([#376](https://github.com/Lokesh-Tallapaneni/veloce/pull/376))
+- `MCPTool.may_stream` no longer treats every route with `dependencies=[...]` as reaching the context; it checks each dependency's own plan. ([#375](https://github.com/Lokesh-Tallapaneni/veloce/pull/375))
 
 ## [0.23.0] - 2026-11-27
 
