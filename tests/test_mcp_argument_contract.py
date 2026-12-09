@@ -283,6 +283,23 @@ async def test_an_object_reaches_a_parameter_declared_to_take_one():
     assert is_error is False
 
 
+async def test_a_json_stringified_object_is_decoded_not_refused():
+    """A dict sent as a JSON string - the same client habit the array case closes."""
+    is_error, _text = await _call(
+        MCPServer(_typed_app()), "probe", {"city": "A", "count": 1, "payload": '{"k":"v"}'}
+    )
+    assert is_error is False
+
+
+async def test_a_json_looking_string_reaches_a_string_parameter_unchanged():
+    """A `str` target is never decoded - the value was always meant literally."""
+    is_error, text = await _call(
+        MCPServer(_typed_app()), "probe", {"city": '["a","b"]', "count": 1}
+    )
+    assert is_error is False
+    assert orjson.loads(text)["types"][0] == "str"
+
+
 async def test_a_numeric_string_still_reaches_a_number_parameter():
     """Long-standing leniency: a coercible string is not the failure this closes."""
     is_error, text = await _call(MCPServer(_typed_app()), "probe", {"city": "A", "count": "12"})
@@ -360,6 +377,16 @@ async def test_a_string_is_refused_where_a_boolean_is_declared():
     assert is_error is True
 
 
+async def test_the_literal_string_true_is_still_refused_as_a_boolean():
+    """Decoding a JSON string for a list/dict target must not loosen this one.
+
+    `json.loads("true")` yields the scalar `True`, which the decode helper
+    never promotes - a bool argument is held to the same contract as before.
+    """
+    is_error, _text = await _measure({"count": 1, "flag": "true"})
+    assert is_error is True
+
+
 async def test_a_numeric_string_still_reaches_a_number():
     """Long-standing leniency, and a common model output; kept deliberately."""
     is_error, text = await _measure({"count": "12"})
@@ -386,8 +413,12 @@ async def test_the_refusal_names_the_argument_and_what_was_expected():
 # is the model's mistake to correct and passing it through leaves the handler
 # holding a type it never declared. The array branch used to wrap ANY non-list
 # in a one-element list instead, so a tool told to filter by `'["a","b"]'` - a
-# shape models really do send - filtered by one nonsense tag and returned a
-# plausible empty result, with nothing in the trace to say why.
+# shape models really do send, Claude Desktop foremost - filtered by one
+# nonsense tag and returned a plausible empty result, with nothing in the
+# trace to say why. Refusing it outright fixed the silent wrong answer, but a
+# client that encodes a genuine array as a JSON string deserves the array it
+# meant, not a rejection - `_maybe_decode_json_string` recovers that one
+# specific case and leaves every other non-array refused.
 
 
 def _array_app() -> Veloce:
@@ -436,8 +467,8 @@ def _array_server() -> MCPServer:
 @pytest.mark.parametrize(
     "value",
     [
-        '["a","b"]',  # the stringified array a model most often sends
         "a",
+        "[not valid json",
         42,
         4.5,
         True,
@@ -454,6 +485,20 @@ async def test_an_actual_array_is_still_accepted():
     failed, message = await _call(_array_server(), "search", {"tags": ["a", "b"]})
     assert not failed
     assert orjson.loads(message)["tags"] == ["a", "b"]
+
+
+async def test_a_json_stringified_array_is_decoded_not_refused():
+    """The stringified array a model most often sends - Claude Desktop foremost."""
+    failed, message = await _call(_array_server(), "search", {"tags": '["a","b"]'})
+    assert not failed
+    assert orjson.loads(message)["tags"] == ["a", "b"]
+
+
+async def test_a_json_stringified_scalar_is_not_promoted_to_an_array():
+    """`'"a"'` decodes to the scalar `"a"`, which is still not an array."""
+    failed, message = await _call(_array_server(), "search", {"tags": '"a"'})
+    assert failed
+    assert "expected an array" in message
 
 
 async def test_an_empty_array_is_accepted():
