@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import dataclass
-from typing import Any, get_origin
+from typing import Any, get_args, get_origin
 
 from veloce._constants import MSG_SUCCESSFUL_RESPONSE
 from veloce._model_backend import ModelBackend, backend_of
@@ -85,6 +85,7 @@ class RouteInfo:
         "response_dump_kwargs",
         "response_model_origin",
         "response_model_backend",
+        "response_model_list_inner",
         "include_in_schema",
         "responses",
         "operation_id",
@@ -189,13 +190,24 @@ class RouteInfo:
             dump_kwargs["exclude"] = self.response_model_exclude
         self.response_dump_kwargs = dump_kwargs
         # Classified once: `get_origin` and the backend probe measured 457 ns
-        # and 624 ns, and both are pure functions of `response_model`.
+        # and 624 ns, and both are pure functions of `response_model`. A
+        # `list[Model]` classifies its element type the same way, so the
+        # per-request dispatch path for a list response is spared the same cost
+        # `get_args`/`is_pydantic_model` would otherwise repeat on every call.
         self.response_model_origin = get_origin(response_model) if response_model else None
-        self.response_model_backend = (
-            backend_of(response_model)
-            if response_model is not None and self.response_model_origin is None
-            else ModelBackend.NONE
-        )
+        if self.response_model_origin is list:
+            list_args = get_args(response_model)
+            self.response_model_list_inner = list_args[0] if list_args else None
+            self.response_model_backend = (
+                backend_of(self.response_model_list_inner)
+                if self.response_model_list_inner is not None
+                else ModelBackend.NONE
+            )
+        else:
+            self.response_model_list_inner = None
+            self.response_model_backend = (
+                backend_of(response_model) if response_model is not None else ModelBackend.NONE
+            )
         self.include_in_schema = include_in_schema
         self.responses = responses or {}
         # Falls back to the route name during schema emission.

@@ -54,10 +54,8 @@ from veloce._model_backend import (
     ModelBackend,
     _msgspec,
     adapter_for,
-    backend_of,
     dump_json_matches_model_dump,
     is_msgspec_struct,
-    is_pydantic_model,
     shape_through_model,
 )
 from veloce._pipeline import (
@@ -1251,12 +1249,12 @@ class DispatchMixin(AppHost):
 
         origin = route_info.response_model_origin
         if origin is list:
-            args = get_args(model)
-            if args:
-                inner = args[0]
+            inner = route_info.response_model_list_inner
+            if inner is not None:
                 if not isinstance(result, (list, tuple)):
                     return result  # let downstream coercion handle the mismatch
-                if is_pydantic_model(inner):
+                list_backend = route_info.response_model_backend
+                if list_backend is ModelBackend.PYDANTIC:
                     # One pass through pydantic-core beats a `model_dump()`
                     # per item followed by a separate JSON encode of the
                     # resulting list - but only when every item already is
@@ -1287,7 +1285,7 @@ class DispatchMixin(AppHost):
                             )
                             dumped.append(inner.model_validate(payload).model_dump(**dump_kwargs))
                     return dumped
-                if backend_of(inner) is not ModelBackend.NONE:
+                if list_backend is not ModelBackend.NONE:
                     # `dump_kwargs` is Pydantic's vocabulary and cannot apply here.
                     return [
                         item if type(item) is inner else shape_through_model(item, inner)
@@ -1295,7 +1293,7 @@ class DispatchMixin(AppHost):
                     ]
             return result
 
-        if is_pydantic_model(model):
+        if route_info.response_model_backend is ModelBackend.PYDANTIC:
             # A roundtrip erases the `__pydantic_fields_set__` info that drives
             # `exclude_unset`, so a SUBCLASS must not take this path.
             if type(result) is model:

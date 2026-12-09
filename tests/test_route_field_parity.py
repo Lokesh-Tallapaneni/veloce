@@ -93,6 +93,9 @@ _REWRITTEN = {
     # paths are covered in `test_response_model_msgspec_shaping.py`.
     "response_model_origin",
     "response_model_backend",
+    # Derived alongside them: a `list[Model]` response's element type, hoisted
+    # out of the per-response path the same way. Same test file, same exemption.
+    "response_model_list_inner",
 }
 
 

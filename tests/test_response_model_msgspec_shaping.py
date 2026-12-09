@@ -29,6 +29,7 @@ import pytest
 from pydantic import BaseModel
 
 from veloce import Veloce
+from veloce._model_backend import ModelBackend
 from veloce.testclient import TestClient
 
 msgspec = pytest.importorskip("msgspec", reason="the msgspec backend is not installed")
@@ -276,6 +277,66 @@ def test_a_list_model_records_its_origin():
         return [Public(id=1)]
 
     assert _route_info(app, "/l").response_model_origin is list
+
+
+def test_a_list_models_element_type_and_backend_are_recorded():
+    app = Veloce(openapi_url=None)
+
+    @app.get("/l", response_model=list[PPublic])
+    async def route():
+        return [PPublic(id=1)]
+
+    info = _route_info(app, "/l")
+    assert info.response_model_list_inner is PPublic
+    assert info.response_model_backend is ModelBackend.PYDANTIC
+
+
+def _blueprint_list_app():
+    from veloce import Blueprint
+
+    bp = Blueprint("shop", url_prefix="/shop")
+
+    @bp.get("/l", response_model=list[PPublic])
+    async def route():
+        return [PPrivate(id=1, secret="TOPSECRET")]
+
+    app = Veloce(openapi_url=None)
+    app.register_blueprint(bp)
+    return app
+
+
+def test_a_blueprint_list_route_recomputes_its_element_classification():
+    info = _route_info(_blueprint_list_app(), "/shop/l")
+    assert info.response_model_list_inner is PPublic
+    assert info.response_model_backend is ModelBackend.PYDANTIC
+
+
+def test_a_blueprint_list_route_still_filters_the_leak():
+    assert TestClient(_blueprint_list_app()).get("/shop/l").json() == [{"id": 1}]
+
+
+def _included_list_app():
+    from veloce import Router
+
+    router = Router()
+
+    @router.get("/l", response_model=list[PPublic])
+    async def route():
+        return [PPrivate(id=2, secret="TOPSECRET")]
+
+    app = Veloce(openapi_url=None)
+    app.include_router(router, prefix="/api")
+    return app
+
+
+def test_an_included_router_list_route_recomputes_its_element_classification():
+    info = _route_info(_included_list_app(), "/api/l")
+    assert info.response_model_list_inner is PPublic
+    assert info.response_model_backend is ModelBackend.PYDANTIC
+
+
+def test_an_included_router_list_route_still_filters_the_leak():
+    assert TestClient(_included_list_app()).get("/api/l").json() == [{"id": 2}]
 
 
 def test_a_route_with_no_model_records_no_classification():
