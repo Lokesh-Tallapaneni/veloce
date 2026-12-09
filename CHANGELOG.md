@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Decode an MCP tool argument typed as an array or object when sent as a JSON-encoded string, instead of refusing it.
+
 ## [0.24.0] - 2026-12-07
 
 ### Added
