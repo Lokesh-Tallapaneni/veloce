@@ -1160,16 +1160,19 @@ JSON, so it is the one that can fix it.
 
 The types follow JSON Schema: a declared `integer` accepts a number whose
 fractional part is zero (`3` and `3.0`) and refuses one that would lose it
-(`2.5`); a declared `boolean` accepts only `true` and `false`, since a number or
-a string would otherwise become an answer nobody sent. A string that a declared
-number accepts (`"12"`) still coerces, as it does over HTTP — a common and
-harmless model slip.
+(`2.5`); a declared `boolean` accepts `true` / `false` and the same literal
+strings (`"yes"` / `"no"`, `"1"` / `"0"`, `"on"` / `"off"`, case-insensitive)
+the HTTP query-string coercer already does, but nothing outside that set — a
+number, or a string like `"maybe"`, is still refused rather than becoming an
+answer nobody sent. A string that a declared number accepts (`"12"`) still
+coerces, as it does over HTTP — a common and harmless model slip.
 
 An `array` or `object` argument sent as a JSON-encoded string (`'["a","b"]'`
 rather than `["a", "b"]`) is decoded and accepted rather than refused — a
 client habit common enough to need handling on its own. Only a list or dict
 decode result is substituted; a string whose target is itself `str` is never
-touched, and a scalar decode result (`"true"` for a declared boolean) is not
+touched, and a scalar decode result (`"true"` for a declared boolean, decoded
+this way rather than through the dedicated boolean-string check above) is not
 promoted, so the boolean rule above still holds.
 
 ## Hooks around every call

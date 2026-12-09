@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept a recognised boolean string (`"yes"`/`"no"`, `"1"`/`"0"`, `"on"`/`"off"`) for an MCP tool argument declared as a boolean.
+
 ## [0.24.1] - 2026-12-09
 
 ### Changed
