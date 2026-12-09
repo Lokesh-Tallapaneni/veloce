@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Precompute a `list[Model]` route's element type and backend at registration instead of on every response.
+
 ## [0.24.0] - 2026-12-07
 
 ### Added
