@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Precompute a `list[Model]` route's element type and backend at registration instead of on every response.
+
 ### Fixed
 
 - Decode an MCP tool argument typed as an array or object when sent as a JSON-encoded string, instead of refusing it.
