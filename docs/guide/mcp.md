@@ -1165,6 +1165,13 @@ a string would otherwise become an answer nobody sent. A string that a declared
 number accepts (`"12"`) still coerces, as it does over HTTP — a common and
 harmless model slip.
 
+An `array` or `object` argument sent as a JSON-encoded string (`'["a","b"]'`
+rather than `["a", "b"]`) is decoded and accepted rather than refused — a
+client habit common enough to need handling on its own. Only a list or dict
+decode result is substituted; a string whose target is itself `str` is never
+touched, and a scalar decode result (`"true"` for a declared boolean) is not
+promoted, so the boolean rule above still holds.
+
 ## Hooks around every call
 
 A tool exposed from a route replays the HTTP request lifecycle, so `before_request`

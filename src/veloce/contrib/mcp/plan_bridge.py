@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Literal, Union, get_args, get_origin
 from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
+import veloce._json as _json
 from veloce._handler_plan import (
     _SEQUENCE_ORIGINS,
     K_BG_TASKS,
@@ -487,6 +488,44 @@ def _wrong_type(name: str, expected: str, value: Any) -> RequestValidationError:
     )
 
 
+def _is_compound_target(target: Any) -> bool:
+    """Whether `target` is shaped like a JSON array or object.
+
+    The only targets a JSON-string decode is ever worth attempting for - a
+    scalar target (`int`, `float`, `bool`, `str`) never decodes into one, so
+    this keeps the attempt off the common numeric-string argument, which the
+    existing lenient coercion already handles for free. Checked before the
+    model probes below, which cost more than the `json.loads` this skips.
+    """
+    if target in _SCALAR_TARGETS or target is Any:
+        return False
+    # A bare `list`/`dict` has no origin - `get_origin` resolves only a
+    # parameterized generic (`list[str]`) - so check both forms.
+    origin = get_origin(target)
+    shape = origin if origin is not None else target
+    if shape is dict or shape in _SEQUENCE_ORIGINS:
+        return True
+    return is_pydantic_model(target) or is_adaptable_model(target)
+
+
+def _maybe_decode_json_string(value: Any, target: Any) -> Any:
+    """Decode a JSON-encoded array/object a client sent as a string.
+
+    A client that cannot reliably emit a native JSON array or object for a tool
+    call still owes it the value it meant, not a rejection. Only a `list` or
+    `dict` decode result is substituted: a scalar one (`"true"` -> `True`) is
+    discarded rather than promoted, since a bare value's own type stays exactly
+    what was declared.
+    """
+    if not isinstance(value, str) or not _is_compound_target(target):
+        return value
+    try:
+        decoded = _json.loads(value)
+    except (_json.JSONDecodeError, ValueError):
+        return value
+    return decoded if isinstance(decoded, (list, dict)) else value
+
+
 def _coerce_json_scalar(slot: _Slot, value: Any, target: Any) -> Any:
     """Coerce one JSON argument onto a scalar parameter, refusing a wrong type.
 
@@ -735,6 +774,15 @@ def _validate_marker_bound(slot: _Slot, value: Any) -> Any:
 def _coerce_argument(slot: _Slot, value: Any) -> Any:
     """Coerce one JSON argument value onto its handler parameter type."""
     kind = slot.kind
+    if kind == K_BODY_MODEL:
+        decode_target: Any = slot.model
+    elif kind == K_QUERY_LIST:
+        # `K_QUERY_LIST` never sets `target_type` - only `list_inner`, the
+        # element type - but the kind itself already means "a list" here.
+        decode_target = list
+    else:
+        decode_target = slot.target_type
+    value = _maybe_decode_json_string(value, decode_target)
 
     if kind == K_BODY_MODEL:
         model = slot.model
