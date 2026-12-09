@@ -9,6 +9,7 @@ drift. At call time `bind_arguments` produces the handler kwargs from the JSON
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from types import UnionType
 from typing import TYPE_CHECKING, Any, Literal, Union, get_args, get_origin
@@ -60,6 +61,7 @@ from veloce.dependency import (
     DependencyResolver,
     SecurityScopes,
     _as_declared_sequence,
+    _coerce_bool_value,
     _coerce_value,
     _fixed_shape_args,
     _is_non_integer_float,
@@ -545,9 +547,14 @@ def _coerce_json_scalar(slot: _Slot, value: Any, target: Any) -> Any:
             return value
         raise _wrong_type(slot.name, "a string", value)
     if target is bool:
-        # The HTTP coercer reads "yes" / "1" as true, making "maybe" false here.
         if value is True or value is False:
             return value
+        # The same literal set the HTTP query-string coercer accepts - reject
+        # anything outside it rather than defaulting an unrecognised string
+        # like "maybe" to `False`, which nobody sent.
+        if isinstance(value, str):
+            with contextlib.suppress(ValueError):
+                return _coerce_bool_value(value)
         raise _wrong_type(slot.name, "a boolean", value)
     if value is True or value is False:
         # `bool` subclasses `int`, so an unguarded number target would take `true`.

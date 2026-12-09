@@ -377,13 +377,39 @@ async def test_a_string_is_refused_where_a_boolean_is_declared():
     assert is_error is True
 
 
-async def test_the_literal_string_true_is_still_refused_as_a_boolean():
-    """Decoding a JSON string for a list/dict target must not loosen this one.
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("true", True),
+        ("false", False),
+        ("yes", True),
+        ("no", False),
+        ("1", True),
+        ("0", False),
+        ("on", True),
+        ("off", False),
+        ("TRUE", True),
+        ("Yes", True),
+    ],
+)
+async def test_a_recognised_boolean_string_is_coerced(text, expected):
+    """The same literal set the HTTP door's query-string coercer already accepts.
 
-    `json.loads("true")` yields the scalar `True`, which the decode helper
-    never promotes - a bool argument is held to the same contract as before.
+    The official MCP SDK accepts this via Pydantic's own lenient mode - Claude
+    Desktop, among other clients, sends booleans this way. Pydantic's lenient
+    mode rejects anything outside its own known set rather than defaulting an
+    unrecognised string to `False`, and this uses the same reject-unknown
+    shape, just with Veloce's own literal set.
     """
-    is_error, _text = await _measure({"count": 1, "flag": "true"})
+    is_error, result_text = await _measure({"count": 1, "flag": text})
+    assert is_error is False
+    assert orjson.loads(result_text)["flag"] is expected
+
+
+@pytest.mark.parametrize("text", ["maybe", "banana", "2", "truee"])
+async def test_an_unrecognised_boolean_string_is_still_refused(text):
+    """Accepting the known literals must not widen into accepting anything."""
+    is_error, _text = await _measure({"count": 1, "flag": text})
     assert is_error is True
 
 
@@ -695,14 +721,14 @@ def test_both_doors_publish_the_parameter():
         assert props["flag"]["type"] == "boolean", name
 
 
-@pytest.mark.parametrize("value", ["yes", "1", "true", 1, 0, "maybe"])
+@pytest.mark.parametrize("value", [1, 0, "maybe"])
 async def test_a_declared_bool_refuses_a_non_boolean_behind_depends(value):
     """The defect: these were accepted behind a dependency and refused in front."""
     server = MCPServer(_both_doors_app())
     assert await _call_flag(server, "nested", value) == "refused"
 
 
-@pytest.mark.parametrize("value", ["yes", "1", "true", 1, 0, "maybe"])
+@pytest.mark.parametrize("value", [1, 0, "maybe"])
 async def test_both_doors_agree_on_every_rejected_value(value):
     """Agreement is half of it; the other half is *what* they agree on.
 
@@ -715,6 +741,22 @@ async def test_both_doors_agree_on_every_rejected_value(value):
     nested = await _call_flag(server, "nested", value)
     assert top == nested
     assert top == "refused", f"{value!r} was accepted by both doors"
+
+
+@pytest.mark.parametrize(("value", "expected"), [("yes", True), ("1", True), ("true", True)])
+async def test_both_doors_agree_on_every_recognised_boolean_string(value, expected):
+    """`top`'s own literal-string leniency now matches what `nested` always had.
+
+    These used to land in the rejected set above: `top` read the bare JSON
+    argument strictly, `nested` read it back off the synthetic request through
+    the query-string resolver, which already accepted this exact literal set.
+    Rejecting both agreed on a contract neither door's schema actually makes -
+    accepting both, on the one set Veloce's own HTTP coercer recognises, does.
+    """
+    server = MCPServer(_both_doors_app())
+    top = await _call_flag(server, "top", value)
+    nested = await _call_flag(server, "nested", value)
+    assert top == nested == expected
 
 
 @pytest.mark.parametrize("value", [True, False])
