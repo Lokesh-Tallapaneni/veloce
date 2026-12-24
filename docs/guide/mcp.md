@@ -1158,6 +1158,31 @@ before the handler runs, with a message naming the argument and both types
 (`Invalid value for city: expected a string, got a number`) — the model wrote the
 JSON, so it is the one that can fix it.
 
+A tool backed by a route answers in your application's own error shape instead
+when you have registered a handler that would catch a `RequestValidationError`
+over HTTP. The same handler serves both, and the result is always marked as an
+error, whatever status it returns:
+
+```python
+from veloce import JSONResponse, RequestValidationError, Veloce
+
+app = Veloce()
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"code": "invalid", "details": exc.errors}, status_code=422)
+
+
+@app.get("/notes/{note_id}", expose_as_mcp_tool=True, mcp_description="Read a note")
+async def read(note_id: int):
+    return {"id": note_id}
+```
+
+A tool registered with `@app.mcp_tool` has no route, so it keeps the text above.
+Write the body for the model as well as for your HTTP clients: it is all the
+agent has to correct its call with.
+
 The types follow JSON Schema: a declared `integer` accepts a number whose
 fractional part is zero (`3` and `3.0`) and refuses one that would lose it
 (`2.5`); a declared `boolean` accepts `true` / `false` and the same literal
