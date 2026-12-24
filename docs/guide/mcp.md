@@ -356,6 +356,84 @@ async def report() -> Response:
 # tools/call -> content: [{"type": "resource_link", "uri": "report://latest", "name": "report"}]
 ```
 
+## Returning CSV, TOON or another format
+
+A tool result is text for the model to read. Veloce sends compact JSON by
+default, but a tool can return any text. A route that serves both REST and agents
+checks who is calling:
+
+```python
+import csv
+import io
+
+from veloce import Request, Response, Veloce
+
+app = Veloce()
+
+ORDERS = [
+    {"id": 1, "customer": "Asha", "total": 19.99},
+    {"id": 2, "customer": "Ravi", "total": 27.34},
+]
+
+
+def to_csv(rows: list[dict]) -> str:
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return out.getvalue()
+
+
+@app.get("/orders", expose_as_mcp_tool=True, mcp_description="List orders, as CSV")
+async def orders(request: Request):
+    if request.is_mcp:
+        return Response(body=to_csv(ORDERS).encode(), content_type="text/csv")
+    return ORDERS
+
+
+@app.mcp_tool(description="List recent orders, as CSV")
+async def recent_orders() -> str:
+    return to_csv(ORDERS)
+```
+
+REST clients still get JSON from `/orders`; the agent gets CSV from both tools.
+For another format, replace `to_csv` with any function that returns text. Name
+the format in the description, so the model knows what to expect.
+
+### Which format to use
+
+Tokens for the same data in each format, against the compact JSON Veloce sends:
+
+| Data | Compact JSON | CSV | TOON |
+| --- | --- | --- | --- |
+| A flat list: 50 rows of 5 fields | 1499 | 983 (−34%) | 1087 (−27%) |
+| A nested list: 20 orders with line items | 870 | not suited | 953 (+10%) |
+| One small object | 31 | not suited | 32 (+3%) |
+
+Counted with the `o200k_base` tokenizer. Other models count differently, so
+measure with your own data.
+
+Only the flat list gains anything. Keep JSON for nested or mixed data and for
+single objects.
+
+!!! warning "Fewer tokens can mean worse answers"
+    [One study of tool calling](https://arxiv.org/html/2605.29676) found that TOON
+    saved up to 18% of tokens and cost about 9 points of accuracy. Test the format
+    with your own model before relying on it.
+
+!!! warning "Keep JSON for a tool with an output schema"
+    A tool that declares an object as its return type or `response_model`
+    publishes an `outputSchema`, which promises the client `structuredContent`.
+    Returning CSV or TOON from it sends the text without that promised object.
+
+### Send less first
+
+These often save more than a change of format:
+
+- Return only the fields the agent needs.
+- Return a long list a page at a time.
+- With many tools, [serve the catalogue through search](#serving-a-catalogue-through-search).
+
 ## Resources
 
 A **resource** is the MCP primitive for data an agent reads by URI, the

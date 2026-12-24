@@ -34,8 +34,8 @@ import pytest
 
 import veloce
 from tests._markdown import blocks
-from tests._mcp import UNSUPPORTED_PROTOCOL_VERSION, initialize
-from veloce import Principal, Veloce
+from tests._mcp import UNSUPPORTED_PROTOCOL_VERSION, call_tool, initialize
+from veloce import AsyncTestClient, Principal, Veloce
 from veloce.config import Config
 from veloce.contrib.mcp import MCPAuth, MCPAuthorizationServer
 from veloce.contrib.mcp.context import MCPContext
@@ -200,6 +200,19 @@ def test_an_http_upstream_block_on_a_pre_311_interpreter_is_skipped_not_failed(m
     monkeypatch.setitem(sys.modules, "httpx2", None)
 
     test_no_python_block_leaves_a_name_undefined()
+
+
+async def test_the_csv_example_answers_each_door_in_its_own_format():
+    code = next(c for _line, lang, c in blocks(GUIDE) if lang == "python" and "def to_csv" in c)
+    namespace: dict = {"__name__": "__main__"}
+    exec(compile(code, "mcp.md", "exec"), namespace)
+    app = namespace["app"]
+    expected = "id,customer,total\n1,Asha,19.99\n2,Ravi,27.34\n"
+    for tool in ("orders", "recent_orders"):
+        result = await call_tool(app, tool)
+        assert result["content"] == [{"type": "text", "text": expected}]
+    async with AsyncTestClient(app) as client:
+        assert (await client.get("/orders")).json() == namespace["ORDERS"]
 
 
 def test_every_named_config_key_exists():
