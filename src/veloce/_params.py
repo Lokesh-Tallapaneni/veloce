@@ -298,6 +298,19 @@ def matches_strict_scalar(value: Any, target: Any) -> bool:
     return isinstance(value, (int, float) if target is float else target)
 
 
+def _constraint_items(annotation: Any) -> list[Any]:
+    """Return an `Annotated` type's constraints, with each `Field` opened up."""
+    items: list[Any] = []
+    for meta in getattr(annotation, "__metadata__", ()):
+        items.extend(meta.metadata if isinstance(meta, FieldInfo) else (meta,))
+    return items
+
+
+def declares_only_strict(annotation: Any) -> bool:
+    """Whether strictness is the one constraint an `Annotated` type carries."""
+    return len(_constraint_items(annotation)) == 1 and declares_strict(annotation)
+
+
 def declares_strict(annotation: Any) -> bool:
     """Whether an `Annotated` type asks Pydantic for strict validation.
 
@@ -305,11 +318,10 @@ def declares_strict(annotation: Any) -> bool:
     wins, which is Pydantic's own rule.
     """
     strict = False
-    for meta in getattr(annotation, "__metadata__", ()):
-        for item in meta.metadata if isinstance(meta, FieldInfo) else (meta,):
-            declared = getattr(item, "strict", None)
-            if isinstance(declared, bool):
-                strict = declared
+    for item in _constraint_items(annotation):
+        declared = getattr(item, "strict", None)
+        if isinstance(declared, bool):
+            strict = declared
     return strict
 
 

@@ -32,6 +32,7 @@ from veloce._params import (
     Header,
     ParamBase,
     Path,
+    declares_only_strict,
     declares_strict,
     deepcopyable,
     field_info_declares_constraints,
@@ -218,12 +219,11 @@ def _peel_strict_scalar(slot: _Slot, declared_strict: bool) -> None:
     """Move a scalar's `Strict` declaration off its type and onto `slot.strict`.
 
     `declared_strict` covers the metadata `extract_annotated_marker` split off;
-    `Strict` nested under an optional is still on the type. A type carrying
-    further metadata keeps it all, since Pydantic is what enforces the rest.
+    `Strict` nested under an optional is still on the type. A type carrying a
+    further constraint keeps it all, since Pydantic is what enforces the rest.
     """
     target = slot.target_type
-    metadata = getattr(target, "__metadata__", ())
-    if len(metadata) == 1 and declares_strict(target):
+    if declares_only_strict(target):
         base = get_args(target)[0]
         if base in STRICT_SCALARS:
             slot.target_type = base

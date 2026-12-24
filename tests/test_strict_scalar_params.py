@@ -134,6 +134,20 @@ def test_a_bound_beside_strict_is_still_enforced():
     assert _rest(app, 4) == 4
 
 
+def test_a_bound_in_the_same_nested_field_is_still_enforced():
+    nested = Annotated[int, Field(strict=True, ge=3)] | None
+    app = _app(Annotated[nested, Body(embed=True)])
+    for refused in (1, "4"):
+        assert _rest(app, refused) == REFUSED
+        assert _mcp(app, refused) == REFUSED
+    assert _rest(app, 4) == 4
+    assert _mcp(app, 4) == 4
+
+    client = TestClient(_app(Annotated[nested, Query()]))
+    assert client.post("/x?v=4").json() == {"v": 4}
+    assert client.post("/x?v=1").status_code == 422
+
+
 # ── Tools with no body marker ────────────────────────────
 
 
