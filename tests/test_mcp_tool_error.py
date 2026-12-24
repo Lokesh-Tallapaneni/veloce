@@ -99,10 +99,60 @@ async def test_a_tool_error_is_not_sent_on_the_jsonrpc_error_channel():
     assert envelope["result"]["isError"] is True
 
 
-async def test_a_tool_error_carries_no_data_onto_the_result():
-    """`data=` has nowhere to go in-band; the message is the whole payload."""
+async def test_a_tool_errors_data_follows_the_message_as_json():
     result = await call_tool(_app(), "archive_with_data", {"record_id": "42"})
+    assert result == {
+        "content": [
+            {"type": "text", "text": LOCKED},
+            {"type": "text", "text": '{"retryAfter":30}'},
+        ],
+        "isError": True,
+    }
+
+
+async def test_without_data_the_message_is_the_only_block():
+    result = await call_tool(_app(), "archive", {"record_id": "42"})
     assert result["content"] == [{"type": "text", "text": LOCKED}]
+
+
+async def test_falsy_data_is_still_data():
+    app = Veloce(openapi_url=None)
+
+    @app.mcp_tool(description="Refuses with an empty list")
+    async def refuse() -> dict:
+        raise ToolError(LOCKED, data=[])
+
+    result = await call_tool(app, "refuse")
+    assert [block["text"] for block in result["content"]] == [LOCKED, "[]"]
+
+
+async def test_data_that_cannot_be_encoded_does_not_cost_the_message():
+    app = Veloce(openapi_url=None)
+    cyclic: list = []
+    cyclic.append(cyclic)
+
+    @app.mcp_tool(description="Refuses with an unencodable payload")
+    async def refuse() -> dict:
+        raise ToolError(LOCKED, data=cyclic)
+
+    result = await call_tool(app, "refuse")
+    assert result["isError"] is True
+    assert result["content"] == [{"type": "text", "text": LOCKED}]
+
+
+async def test_a_streamed_refusal_carries_its_data():
+    app = Veloce(openapi_url=None)
+
+    @app.mcp_tool(description="Refuses partway through a streamed body")
+    async def refuse() -> StreamingResponse:
+        async def chunks():
+            yield b"partial "
+            raise ToolError(LOCKED, data={"retryAfter": 30})
+
+        return StreamingResponse(chunks())
+
+    result = await call_tool(app, "refuse")
+    assert result["content"][1]["text"] == '{"retryAfter":30}'
 
 
 async def test_a_route_backed_tool_reports_it_in_band_too():

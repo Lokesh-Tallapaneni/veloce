@@ -1147,8 +1147,23 @@ The message is surfaced **verbatim**, unlike an unexpected exception's — the
 author wrote it for the agent to read, so there is nothing to redact, in debug
 mode or out of it. Write it for the model: name what failed and what would make
 a retry succeed. Conversely, do not put anything in it you would not show the
-caller. `data=` has no place to go on a tool result, so attach nothing to it; the
-message is the whole payload.
+caller.
+
+Attach `data=` for details a caller can use without parsing the sentence. It is
+sent as JSON in a second text block after the message, so the same rule applies:
+nothing you would not show the caller.
+
+```python
+from veloce import Veloce
+from veloce.contrib.mcp import ToolError
+
+app = Veloce()
+
+
+@app.mcp_tool(description="Archive a record")
+async def archive(record_id: str) -> dict:
+    raise ToolError("Record is locked; retry shortly.", data={"code": "locked", "retry_after": 30})
+```
 
 Only a tool call has an in-band channel. Raised from a resource read or a prompt,
 the same failure travels as the `-32603` its base carries.

@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `ToolError(data=...)` is sent to the MCP client as JSON after the message. Remove anything private from it before upgrading.
+
 ## [0.24.2] - 2026-12-09
 
 ### Fixed
