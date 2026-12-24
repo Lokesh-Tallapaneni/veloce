@@ -58,6 +58,7 @@ from veloce.contrib.mcp.capabilities import (
     ToolsCapability,
 )
 from veloce.contrib.mcp.completion import CompletionsCapability, attach_completers
+from veloce.contrib.mcp.content import TextContent
 from veloce.contrib.mcp.context import _LOG_RANKS, LOG_LEVEL_OFF, _result_meta_var, _session_var
 from veloce.contrib.mcp.errors import (
     _JSONRPC_INTERNAL_ERROR,
@@ -1236,6 +1237,22 @@ class MCPServer(TasksMixin, InvocationMixin):
             tool, arguments, started, _progress_token(params), params.get("_meta")
         )
 
+    def _refusal_result(self, exc: _InBandError) -> dict[str, Any]:
+        """Render an in-band failure, with a `ToolError`'s `data` after its message.
+
+        A second text block rather than `structuredContent`, which has to conform
+        to the tool's `outputSchema`.
+        """
+        result = _text_result(str(exc), is_error=True)
+        if isinstance(exc, ToolError) and exc.data is not None:
+            try:
+                text = _stringify(exc.data, self._result_dumps)
+            except (TypeError, ValueError):
+                _logger.exception("ToolError data could not be encoded; sending the message alone")
+            else:
+                result["content"].append(TextContent(text).to_payload())
+        return result
+
     async def _produce_tool_result(
         self,
         tool: MCPTool,
@@ -1267,7 +1284,7 @@ class MCPServer(TasksMixin, InvocationMixin):
         except _InBandError as exc:
             # Verbatim: every message here was written for the agent to read.
             await self._instrument(tool, started, _in_band_status_for(exc))
-            return _text_result(str(exc), is_error=True)
+            return self._refusal_result(exc)
         except asyncio.TimeoutError:
             await self._instrument(tool, started, status.HTTP_504_GATEWAY_TIMEOUT)
             return _text_result(
@@ -1292,7 +1309,7 @@ class MCPServer(TasksMixin, InvocationMixin):
             except _InBandError as exc:
                 # A refusal the author declared is a 409 wherever it was raised.
                 await self._instrument(tool, started, _in_band_status_for(exc))
-                return _text_result(str(exc), is_error=True)
+                return self._refusal_result(exc)
             await self._instrument(tool, started, response.status_code)
             # A short-circuit response never went through `response_model`.
             model_filtered = isinstance(result, _RouteResponse) and result.model_filtered
@@ -1310,7 +1327,7 @@ class MCPServer(TasksMixin, InvocationMixin):
             shaped = self._shape_result(tool, result)
         except _InBandError as exc:
             await self._instrument(tool, started, _in_band_status_for(exc))
-            return _text_result(str(exc), is_error=True)
+            return self._refusal_result(exc)
         await self._instrument(tool, started, status.HTTP_200_OK)
         if tool.passthrough_result and isinstance(shaped, dict) and "content" in shaped:
             # Relaying keeps the upstream's `isError` and `structuredContent`.

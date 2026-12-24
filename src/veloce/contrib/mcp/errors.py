@@ -106,7 +106,8 @@ class ToolError(_InBandError):
     another `MCPError`, when the agent should understand why the work failed.
 
     The message is surfaced verbatim, so write it for the model: name what
-    failed and what would make a retry succeed.
+    failed and what would make a retry succeed. `data` follows it as JSON, so
+    attach only what the caller may see.
 
     Only the tool path has an in-band channel; from a resource read or a prompt
     the same failure travels as the `-32603` its base carries.

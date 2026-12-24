@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A route-backed MCP tool's argument errors are answered by the exception handler the app registered for `RequestValidationError`. ([#387](https://github.com/Lokesh-Tallapaneni/veloce/pull/387))
+- `ToolError(data=...)` is sent to the MCP client as JSON after the message. Remove anything private from it before upgrading. ([#388](https://github.com/Lokesh-Tallapaneni/veloce/pull/388))
 
 ### Fixed
 
