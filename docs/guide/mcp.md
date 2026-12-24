@@ -1192,6 +1192,27 @@ number, or a string like `"maybe"`, is still refused rather than becoming an
 answer nobody sent. A string that a declared number accepts (`"12"`) still
 coerces, as it does over HTTP — a common and harmless model slip.
 
+To refuse those strings for one argument, declare it with a Pydantic strict type:
+`StrictBool`, `StrictInt`, `StrictFloat`, `StrictStr` or `Field(strict=True)`. It
+then takes only a JSON value of that type, over MCP and in an HTTP JSON body
+alike. A query string, header, cookie or form field carries only text, so a
+strict parameter read from one is still parsed.
+
+```python
+from typing import Annotated
+
+from pydantic import StrictBool
+
+from veloce import Body, Veloce
+
+app = Veloce()
+
+
+@app.post("/notes/{note_id}/archive", expose_as_mcp_tool=True, mcp_description="Archive a note")
+async def archive(note_id: int, force: Annotated[StrictBool, Body(embed=True)] = False):
+    return {"id": note_id, "force": force}  # "yes" is refused; true and false are taken
+```
+
 An `array` or `object` argument sent as a JSON-encoded string (`'["a","b"]'`
 rather than `["a", "b"]`) is decoded and accepted rather than refused — a
 client habit common enough to need handling on its own. Only a list or dict

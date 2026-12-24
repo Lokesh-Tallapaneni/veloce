@@ -44,6 +44,7 @@ from veloce._model_backend import (
     is_adaptable_model,
     is_pydantic_model,
 )
+from veloce._params import matches_strict_scalar
 from veloce._route_contract import describe_slot
 from veloce.contrib._jsonschema import (
     _NO_DEFAULT,
@@ -540,6 +541,8 @@ def _coerce_json_scalar(slot: _Slot, value: Any, target: Any) -> Any:
     if value is None:
         if slot.is_optional:
             return None
+        raise _wrong_type(slot.name, _declared_type_name(target), value)
+    if slot.strict and not matches_strict_scalar(value, target):
         raise _wrong_type(slot.name, _declared_type_name(target), value)
     if target is str:
         # Over HTTP the value is already text; a JSON argument need not be.
