@@ -8,11 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A route-backed MCP tool's argument errors are answered by the exception handler the app registered for `RequestValidationError`.
+- A route-backed MCP tool's argument errors are answered by the exception handler the app registered for `RequestValidationError`. ([#387](https://github.com/Lokesh-Tallapaneni/veloce/pull/387))
+
 ### Fixed
 
-- Enforce `StrictBool`, `StrictInt`, `StrictFloat` and `Field(strict=True)` on JSON body parameters and MCP tool arguments.
-- Parse the text of an optional or list-member strict type read from a query string, header, cookie or form.
+- Enforce `StrictBool`, `StrictInt`, `StrictFloat` and `Field(strict=True)` on JSON body parameters and MCP tool arguments. ([#386](https://github.com/Lokesh-Tallapaneni/veloce/pull/386))
+- Parse the text of an optional or list-member strict type read from a query string, header, cookie or form. ([#386](https://github.com/Lokesh-Tallapaneni/veloce/pull/386))
 
 ## [0.24.2] - 2026-12-09
 
