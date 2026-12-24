@@ -1165,6 +1165,9 @@ async def archive(record_id: str) -> dict:
     raise ToolError("Record is locked; retry shortly.", data={"code": "locked", "retry_after": 30})
 ```
 
+!!! note "Changed in version 0.25"
+    `data=` on a `ToolError` reaches the caller. It was dropped before.
+
 Only a tool call has an in-band channel. Raised from a resource read or a prompt,
 the same failure travels as the `-32603` its base carries.
 
@@ -1197,6 +1200,9 @@ async def read(note_id: int):
 A tool registered with `@app.mcp_tool` has no route, so it keeps the text above.
 Write the body for the model as well as for your HTTP clients: it is all the
 agent has to correct its call with.
+
+!!! note "Changed in version 0.25"
+    A route-backed tool's argument errors go through the app's own handler.
 
 The types follow JSON Schema: a declared `integer` accepts a number whose
 fractional part is zero (`3` and `3.0`) and refuses one that would lose it

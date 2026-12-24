@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
 ### Changed
 
 - A route-backed MCP tool's argument errors are answered by the exception handler the app registered for `RequestValidationError`. ([#387](https://github.com/Lokesh-Tallapaneni/veloce/pull/387))
