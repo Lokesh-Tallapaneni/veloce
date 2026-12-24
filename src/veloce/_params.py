@@ -283,6 +283,36 @@ def field_info_uncarried_constraints(field_info: Any) -> tuple[str, ...]:
     return tuple(uncarried)
 
 
+#: Scalars JSON has a type for, so the ones a strict declaration can be held to.
+STRICT_SCALARS = (bool, int, float, str)
+
+
+def matches_strict_scalar(value: Any, target: Any) -> bool:
+    """Whether a decoded JSON `value` already has the strict scalar type `target`.
+
+    A whole number satisfies `float`, as in Pydantic. `bool` subclasses `int`, so
+    it is settled first and satisfies only itself.
+    """
+    if isinstance(value, bool) or target is bool:
+        return isinstance(value, bool) and target is bool
+    return isinstance(value, (int, float) if target is float else target)
+
+
+def declares_strict(annotation: Any) -> bool:
+    """Whether an `Annotated` type asks Pydantic for strict validation.
+
+    Read off a bare `Strict` or a `Field(strict=True)`; the last one declared
+    wins, which is Pydantic's own rule.
+    """
+    strict = False
+    for meta in getattr(annotation, "__metadata__", ()):
+        for item in meta.metadata if isinstance(meta, FieldInfo) else (meta,):
+            declared = getattr(item, "strict", None)
+            if isinstance(declared, bool):
+                strict = declared
+    return strict
+
+
 def field_info_declares_constraints(field_info: Any) -> bool:
     """Whether a `Field` declares a bound, rather than only documentation.
 

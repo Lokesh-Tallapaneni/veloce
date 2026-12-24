@@ -24,6 +24,7 @@ import typing_extensions
 from veloce._internal import _is_async_callable, resolve_hint_target
 from veloce._model_backend import ModelBackend, _msgspec, backend_of
 from veloce._params import (
+    STRICT_SCALARS,
     Body,
     Cookie,
     File,
@@ -31,6 +32,7 @@ from veloce._params import (
     Header,
     ParamBase,
     Path,
+    declares_strict,
     deepcopyable,
     field_info_declares_constraints,
     field_info_uncarried_constraints,
@@ -210,6 +212,24 @@ def _annotated_field_info(annotation: Any) -> Any:
         if was_optional:
             annotation = inner
     return find_field_info(annotation)
+
+
+def _peel_strict_scalar(slot: _Slot, declared_strict: bool) -> None:
+    """Move a scalar's `Strict` declaration off its type and onto `slot.strict`.
+
+    `declared_strict` covers the metadata `extract_annotated_marker` split off;
+    `Strict` nested under an optional is still on the type. A type carrying
+    further metadata keeps it all, since Pydantic is what enforces the rest.
+    """
+    target = slot.target_type
+    metadata = getattr(target, "__metadata__", ())
+    if len(metadata) == 1 and declares_strict(target):
+        base = get_args(target)[0]
+        if base in STRICT_SCALARS:
+            slot.target_type = base
+            slot.strict = True
+            return
+    slot.strict = declared_strict and target in STRICT_SCALARS
 
 
 def _unwrap_list(annotation: Any) -> tuple[bool, Any]:
@@ -423,6 +443,7 @@ class _Slot:
         "list_checks",
         "marker_reads_list",
         "marker_validates",
+        "strict",
     )
 
     def __init__(self, kind: int, name: str) -> None:
@@ -460,6 +481,8 @@ class _Slot:
         self.marker_reads_list = False
         # A documentation-only `Field(description=...)` still lowers, via `marker`.
         self.marker_validates = False
+        # A JSON value must already have the declared scalar type; text is parsed.
+        self.strict = False
 
     @property
     def default(self) -> Any:
@@ -1270,6 +1293,8 @@ def build_plan(
         default = param.default
         has_default = default is not inspect.Parameter.empty
 
+        # Read before the metadata is split off; 3.10 may wrap it in `Optional`.
+        strict = declares_strict(annotation) or declares_strict(_unwrap_optional(annotation)[1])
         # PEP 593: a marker in the metadata is hoisted into the default position.
         field_info = _annotated_field_info(annotation)
         extracted_marker, annotation = extract_annotated_marker(annotation)
@@ -1340,6 +1365,7 @@ def build_plan(
                 param_name, default, annotation, has_default=has_default, websocket=websocket
             )
             if marker_slot is not None:
+                _peel_strict_scalar(marker_slot, strict)
                 slots.append(marker_slot)
             continue
 
@@ -1354,6 +1380,7 @@ def build_plan(
             owner=handler_name,
         )
         if annotated_slot is not None:
+            _peel_strict_scalar(annotated_slot, strict)
             slots.append(annotated_slot)
 
     return HandlerPlan(handler, slots, [], tuple(positional_only))
