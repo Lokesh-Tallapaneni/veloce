@@ -44,6 +44,7 @@ from veloce._model_backend import (
     is_adaptable_model,
     is_pydantic_model,
 )
+from veloce._params import matches_strict_scalar
 from veloce._route_contract import describe_slot
 from veloce.contrib._jsonschema import (
     _NO_DEFAULT,
@@ -541,6 +542,8 @@ def _coerce_json_scalar(slot: _Slot, value: Any, target: Any) -> Any:
         if slot.is_optional:
             return None
         raise _wrong_type(slot.name, _declared_type_name(target), value)
+    if slot.strict and not matches_strict_scalar(value, target):
+        raise _wrong_type(slot.name, _declared_type_name(target), value)
     if target is str:
         # Over HTTP the value is already text; a JSON argument need not be.
         if isinstance(value, str):
@@ -969,6 +972,14 @@ _injected_response = DependencyResolver._bind_injected_response
 _background_tasks = DependencyResolver._bind_background_tasks
 
 
+class _MissingArgumentError(TypeError):
+    """A tool call omitted an argument its schema requires."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"missing required argument: {name!r}")
+        self.name = name
+
+
 async def bind_arguments(
     plan: HandlerPlan,
     arguments: dict[str, Any],
@@ -1085,6 +1096,6 @@ async def bind_arguments(
             kwargs[name] = None
         elif kind in _INPUT_KINDS:
             # At the binding boundary, so the server maps it to invalid-params.
-            raise TypeError(f"missing required argument: {name!r}")
+            raise _MissingArgumentError(name)
 
     return kwargs, request

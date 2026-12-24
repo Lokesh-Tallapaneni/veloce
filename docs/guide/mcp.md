@@ -1173,6 +1173,31 @@ before the handler runs, with a message naming the argument and both types
 (`Invalid value for city: expected a string, got a number`) — the model wrote the
 JSON, so it is the one that can fix it.
 
+A tool backed by a route answers in your application's own error shape instead
+when you have registered a handler that would catch a `RequestValidationError`
+over HTTP. The same handler serves both, and the result is always marked as an
+error, whatever status it returns:
+
+```python
+from veloce import JSONResponse, RequestValidationError, Veloce
+
+app = Veloce()
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"code": "invalid", "details": exc.errors}, status_code=422)
+
+
+@app.get("/notes/{note_id}", expose_as_mcp_tool=True, mcp_description="Read a note")
+async def read(note_id: int):
+    return {"id": note_id}
+```
+
+A tool registered with `@app.mcp_tool` has no route, so it keeps the text above.
+Write the body for the model as well as for your HTTP clients: it is all the
+agent has to correct its call with.
+
 The types follow JSON Schema: a declared `integer` accepts a number whose
 fractional part is zero (`3` and `3.0`) and refuses one that would lose it
 (`2.5`); a declared `boolean` accepts `true` / `false` and the same literal
@@ -1181,6 +1206,27 @@ the HTTP query-string coercer already does, but nothing outside that set — a
 number, or a string like `"maybe"`, is still refused rather than becoming an
 answer nobody sent. A string that a declared number accepts (`"12"`) still
 coerces, as it does over HTTP — a common and harmless model slip.
+
+To refuse those strings for one argument, declare it with a Pydantic strict type:
+`StrictBool`, `StrictInt`, `StrictFloat`, `StrictStr` or `Field(strict=True)`. It
+then takes only a JSON value of that type, over MCP and in an HTTP JSON body
+alike. A query string, header, cookie or form field carries only text, so a
+strict parameter read from one is still parsed.
+
+```python
+from typing import Annotated
+
+from pydantic import StrictBool
+
+from veloce import Body, Veloce
+
+app = Veloce()
+
+
+@app.post("/notes/{note_id}/archive", expose_as_mcp_tool=True, mcp_description="Archive a note")
+async def archive(note_id: int, force: Annotated[StrictBool, Body(embed=True)] = False):
+    return {"id": note_id, "force": force}  # "yes" is refused; true and false are taken
+```
 
 An `array` or `object` argument sent as a JSON-encoded string (`'["a","b"]'`
 rather than `["a", "b"]`) is decoded and accepted rather than refused — a

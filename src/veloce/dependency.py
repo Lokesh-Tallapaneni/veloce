@@ -57,6 +57,7 @@ from veloce._internal import (
     offload,
 )
 from veloce._model_backend import ModelBackend, _msgspec, adapter_for, is_pydantic_model
+from veloce._params import declares_strict, matches_strict_scalar
 from veloce._resolver_codegen import compile_graph_resolver, compile_param_resolver
 from veloce.background import BackgroundTasks
 from veloce.exceptions import HTTPException, RequestValidationError, ValidationError
@@ -92,6 +93,12 @@ def _type_adapter(target_type: Any) -> TypeAdapter[Any] | None:
         return TypeAdapter(target_type)
     except Exception:
         return None
+
+
+@functools.lru_cache(maxsize=512)
+def _declares_strict(target_type: Any) -> bool:
+    """Cache `declares_strict` for a type still carrying its own metadata."""
+    return declares_strict(target_type)
 
 
 # What Pydantic accepts, so `?errors_only=ture` cannot mean "no filter".
@@ -165,6 +172,9 @@ def _coerce_via_pydantic(value: Any, target_type: Any, param_name: str, loc: str
         # A model-typed query param arrives as serialised JSON (`?tag={"a":1}`).
         if isinstance(value, str) and _is_model_typed(target_type):
             return adapter.validate_json(value)
+        # Text has no type to be strict about, so it is parsed as text.
+        if loc != "body" and isinstance(value, str) and _declares_strict(target_type):
+            return adapter.validate_strings(value)
         return adapter.validate_python(value)
     except PydanticValidationError as err:
         raise RequestValidationError(
@@ -1226,6 +1236,17 @@ class DependencyResolver:
             # `_coerce_scalar` would pass a `dict` straight through.
         if slot.model is not None:
             return self._validate_marker_body(raw, slot)
+
+        if slot.strict and mk == 4 and not matches_strict_scalar(raw, slot.target_type):  # MK_BODY
+            raise RequestValidationError(
+                [
+                    {
+                        "loc": [loc, slot.name],
+                        "msg": f"Invalid value for {slot.name}: expected {slot.target_type.__name__}",
+                        "type": "type_error",
+                    }
+                ]
+            )
 
         raw = _coerce_scalar(raw, slot.target_type, slot.name, loc)
 

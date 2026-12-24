@@ -267,9 +267,18 @@ class _InvalidArgumentsError(_InBandError):
     reach the language model. The code stays `-32602` for the resource and prompt
     paths, which have no in-band channel; the tool path catches this type before
     `to_error`.
+
+    `errors` is the list a `RequestValidationError` would carry, or `None` when
+    the failure is not about one argument. `response` is what the app's own
+    validation handler answered with, for the tool path to send instead.
     """
 
     code = _JSONRPC_INVALID_PARAMS
+
+    def __init__(self, message: str, errors: list[dict[str, Any]] | None = None) -> None:
+        super().__init__(message)
+        self.errors = errors
+        self.response: Any = None
 
 
 class _StreamTooLargeError(_InBandError):
