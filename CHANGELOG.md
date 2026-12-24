@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A route-backed MCP tool's argument errors are answered by the exception handler the app registered for `RequestValidationError`.
+
 ## [0.24.2] - 2026-12-09
 
 ### Fixed

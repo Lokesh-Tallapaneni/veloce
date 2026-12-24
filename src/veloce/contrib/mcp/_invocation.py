@@ -15,6 +15,9 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any, cast
 
+from pydantic import ValidationError as PydanticValidationError
+
+from veloce._constants import MSG_FIELD_REQUIRED
 from veloce._handler_plan import split_positional_only
 from veloce._internal import _current_app_var, _current_request_var, _is_async_callable, offload
 from veloce.contrib.mcp._helpers import (
@@ -29,8 +32,12 @@ from veloce.contrib.mcp._helpers import (
 )
 from veloce.contrib.mcp.context import MCPContext, _session_var
 from veloce.contrib.mcp.errors import MCPError, _InvalidArgumentsError
-from veloce.contrib.mcp.plan_bridge import _build_request, bind_arguments
-from veloce.dependency import DependencyResolver
+from veloce.contrib.mcp.plan_bridge import (
+    MissingArgumentError,
+    _build_request,
+    bind_arguments,
+)
+from veloce.dependency import DependencyResolver, _err_body_validation
 from veloce.exceptions import RequestValidationError
 from veloce.helpers import g
 from veloce.http.response import Response
@@ -64,6 +71,19 @@ def _argument_error_text(errors: Any) -> str:
         lines.append(f"{name}: {err.get('msg', 'invalid value')}")
     joined = "; ".join(lines)
     return f"Invalid arguments - {joined}"
+
+
+def _binding_errors(err: Exception) -> list[dict[str, Any]] | None:
+    """Return the validation errors behind a binding failure, or `None`.
+
+    `None` leaves a dependency's own `ValueError` out of the app's validation
+    handler, which would present a server fault as the caller's mistake.
+    """
+    if isinstance(err, MissingArgumentError):
+        return [{"loc": ["body", err.name], "msg": MSG_FIELD_REQUIRED, "type": "missing"}]
+    if isinstance(err.__cause__, PydanticValidationError):
+        return _err_body_validation(err.__cause__).errors
+    return None
 
 
 def _undeclared_arguments(tool: MCPTool, arguments: dict[str, Any]) -> list[str]:
@@ -261,7 +281,11 @@ class InvocationMixin:
         # The matched-route state the HTTP path sets before dispatch.
         request.endpoint = route_info.name
         request._state["url_rule"] = route_info.path_template
-        request.path_params = _route_path_params(route_info, arguments)
+        try:
+            request.path_params = _route_path_params(route_info, arguments)
+        except _InvalidArgumentsError as err:
+            await self._shape_argument_error(err, request)
+            raise
 
         try:
             # Request-phase middleware first, as `_dispatch_request` runs it. The
@@ -295,6 +319,9 @@ class InvocationMixin:
 
             await self._run_background(request, response)
             return _RouteResponse(response, model_filtered)
+        except _InvalidArgumentsError as err:
+            await self._shape_argument_error(err, request)
+            raise
         except MCPError:
             # Raised about the protocol, so it is not rendered as an HTTP body.
             raise
@@ -309,6 +336,21 @@ class InvocationMixin:
             # In the order of the HTTP dispatch `finally`, with the exception.
             await resolver.run_teardowns(exc)
             await self.app._run_request_teardown(exc, bp_name)
+
+    async def _shape_argument_error(self, err: _InvalidArgumentsError, request: Any) -> None:
+        """Let the app's own validation handler answer for a route's bad arguments.
+
+        The same lookup an HTTP validation failure takes. The answer rides on
+        `err`, so a resource read, which has no in-band channel, ignores it.
+        """
+        if err.errors is None:
+            return
+        failure = RequestValidationError(err.errors)
+        handler = self.app._find_scoped_status_handler(
+            failure.status_code, request
+        ) or self.app._find_scoped_exception_handler(type(failure), request)
+        if handler is not None:
+            err.response = await self.app._run_exc_handler(handler, failure, request)
 
     async def _invoke_pure(
         self,
@@ -347,7 +389,13 @@ class InvocationMixin:
         undeclared = _undeclared_arguments(tool, arguments)
         if undeclared:
             names = ", ".join(sorted(undeclared))
-            raise _InvalidArgumentsError(f"Unexpected argument(s): {names}")
+            raise _InvalidArgumentsError(
+                f"Unexpected argument(s): {names}",
+                [
+                    {"loc": ["body", name], "msg": "unexpected argument", "type": "extra_forbidden"}
+                    for name in sorted(undeclared)
+                ],
+            )
 
         # HTTP precedence: explicit argument > route default > Python default.
         route_info = tool.route_info
@@ -364,9 +412,9 @@ class InvocationMixin:
                 dependency_inputs=tool.dependency_inputs,
             )
         except RequestValidationError as err:
-            raise _InvalidArgumentsError(_argument_error_text(err.errors)) from err
+            raise _InvalidArgumentsError(_argument_error_text(err.errors), err.errors) from err
         except (TypeError, ValueError) as err:
-            raise _InvalidArgumentsError(str(err)) from err
+            raise _InvalidArgumentsError(str(err), _binding_errors(err)) from err
 
         invoke = tool.plan.invoke
         if invoke is not None:

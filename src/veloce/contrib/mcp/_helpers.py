@@ -473,7 +473,11 @@ def _route_path_params(route_info: Any, arguments: dict[str, Any]) -> dict[str, 
             continue
         ok, converted = converter.match(str(params[name]))
         if not ok:
-            raise _InvalidArgumentsError(f"{name}: invalid value for path parameter {name!r}")
+            message = f"invalid value for path parameter {name!r}"
+            raise _InvalidArgumentsError(
+                f"{name}: {message}",
+                [{"loc": ["path", name], "msg": message, "type": "type_error"}],
+            )
         params[name] = converted
     for key, value in route_info.defaults.items():
         params.setdefault(key, value)

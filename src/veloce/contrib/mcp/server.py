@@ -1253,6 +1253,17 @@ class MCPServer(TasksMixin, InvocationMixin):
         """
         try:
             result = await self._run_invoke(tool, arguments, progress_token, request_meta)
+        except _InvalidArgumentsError as exc:
+            if exc.response is None:
+                await self._instrument(tool, started, _in_band_status_for(exc))
+                return _text_result(str(exc), is_error=True)
+            # The app's handler wrote the body; a refusal stays one whatever its status.
+            await self._drain_stream(exc.response)
+            await self._instrument(
+                tool, started, max(exc.response.status_code, status.HTTP_400_BAD_REQUEST)
+            )
+            body = _response_body_value(exc.response)
+            return _text_result(_stringify(body, self._result_dumps), is_error=True)
         except _InBandError as exc:
             # Verbatim: every message here was written for the agent to read.
             await self._instrument(tool, started, _in_band_status_for(exc))
