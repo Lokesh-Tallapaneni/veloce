@@ -969,7 +969,7 @@ _injected_response = DependencyResolver._bind_injected_response
 _background_tasks = DependencyResolver._bind_background_tasks
 
 
-class MissingArgumentError(TypeError):
+class _MissingArgumentError(TypeError):
     """A tool call omitted an argument its schema requires."""
 
     def __init__(self, name: str) -> None:
@@ -1093,6 +1093,6 @@ async def bind_arguments(
             kwargs[name] = None
         elif kind in _INPUT_KINDS:
             # At the binding boundary, so the server maps it to invalid-params.
-            raise MissingArgumentError(name)
+            raise _MissingArgumentError(name)
 
     return kwargs, request

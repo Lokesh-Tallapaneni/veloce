@@ -33,8 +33,8 @@ from veloce.contrib.mcp._helpers import (
 from veloce.contrib.mcp.context import MCPContext, _session_var
 from veloce.contrib.mcp.errors import MCPError, _InvalidArgumentsError
 from veloce.contrib.mcp.plan_bridge import (
-    MissingArgumentError,
     _build_request,
+    _MissingArgumentError,
     bind_arguments,
 )
 from veloce.dependency import DependencyResolver, _err_body_validation
@@ -79,7 +79,7 @@ def _binding_errors(err: Exception) -> list[dict[str, Any]] | None:
     `None` leaves a dependency's own `ValueError` out of the app's validation
     handler, which would present a server fault as the caller's mistake.
     """
-    if isinstance(err, MissingArgumentError):
+    if isinstance(err, _MissingArgumentError):
         return [{"loc": ["body", err.name], "msg": MSG_FIELD_REQUIRED, "type": "missing"}]
     if isinstance(err.__cause__, PydanticValidationError):
         return _err_body_validation(err.__cause__).errors
