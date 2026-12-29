@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# https://docs.coderabbit.ai/reference/configuration
+#
+# A pull request is reviewed once, not on every push: open-source reviews are
+# rate limited per repository. After pushing fixes, ask for another pass with
+# `@coderabbitai review`, or `@coderabbitai full review` for the whole change.
+language: en-US
+tone_instructions: >-
+  Be concise and technical. Name the input that fails and what goes wrong.
+  Contributors may be new to the project, so explain the problem kindly and
+  skip style nitpicks.
+
+reviews:
+  profile: chill
+  # Reviews inform the merge; the required checks live in .github/workflows.
+  request_changes_workflow: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  poem: false
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: false
+    drafts: false
+    ignore_usernames:
+      - dependabot[bot]
+
+  path_filters:
+    - "!uv.lock"
+
+  path_instructions:
+    - path: "src/veloce/**/*.py"
+      instructions: |
+        Library code that runs on every request. Weigh most:
+        - blocking file or network calls on an async path that are not offloaded;
+        - work repeated per request that depends only on the route and could be
+          done once at registration;
+        - a sync callable offloaded without copying the context variables;
+        - a changed public default, signature or error message that is missing
+          from CHANGELOG.md.
+        Handlers are invoked from four places: `_call_handler` and the fast path
+        in `app/dispatch.py`, `_run_websocket` in `app/asgi.py`, and
+        `_bind_and_call` in `contrib/mcp/_invocation.py`. A change to how a
+        handler is called has to reach all four.
+    - path: "src/veloce/contrib/mcp/**/*.py"
+      instructions: |
+        A route exposed as an MCP tool has to accept and refuse the same values
+        as it does over HTTP, unless a comment gives the reason. Check that a
+        constraint declared on a parameter survives on both, including under
+        `Annotated`, `Optional`, `list` and `Depends`. Tool arguments must never
+        reach a `Security` scheme as a credential.
+    - path: "src/veloce/{security,middleware}/**/*.py"
+      instructions: |
+        Check for secrets compared without `hmac.compare_digest`, configuration
+        validated with `assert` (stripped by `python -O`), header values that can
+        carry CR or LF, and forwarded headers trusted from the client's end.
+    - path: "tests/**/*.py"
+      instructions: |
+        Report only a test that would still pass with the behaviour it names
+        broken, or one that is flaky because of timing. Async tests need no
+        `@pytest.mark.asyncio`.
+    - path: "docs/**/*.md"
+      instructions: |
+        Code blocks have to run as written, with every import included. Report
+        prose that disagrees with the code. The install name is
+        `veloceframework`; the import name is `veloce`.
+    - path: "CHANGELOG.md"
+      instructions: |
+        Each entry is one change in one sentence, opens with a backticked symbol
+        or an imperative verb, says what the software does now, and ends with a
+        link to its pull request.
+
+  tools:
+    # Already run in CI.
+    ruff:
+      enabled: false
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - CONTRIBUTING.md
