@@ -6,7 +6,8 @@ tags: [plugins, extensions, install]
 # Plugins
 
 A plugin bundles a component's setup — routes, middleware, startup hooks, shared
-state — behind a single `app.install(...)` call. Any object with an
+state — behind a single [`app.install(...)`](../reference/application.md#veloce.Veloce.install)
+call. Any object with an
 `install(self, app)` method is a plugin; you do not need to import or subclass
 anything.
 

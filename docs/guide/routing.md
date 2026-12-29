@@ -34,7 +34,8 @@ async def create_item(request: Request):
 
 ### The QUERY method
 
-`@app.query` registers a route for the HTTP `QUERY` method
+[`@app.query`](../reference/application.md#veloce.Veloce.query) registers a
+route for the HTTP `QUERY` method
 ([RFC 10008](https://www.rfc-editor.org/rfc/rfc10008)). `QUERY` is **safe and
 idempotent like `GET` but carries a request body like `POST`** — for read-only
 operations whose parameters are too complex for a URL (search, filtering,

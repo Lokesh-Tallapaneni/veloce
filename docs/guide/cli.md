@@ -93,7 +93,8 @@ uvicorn; the built-in server runs a single process.
 !!! tip "Auto-reload during development"
     `veloce run app:app --reload` restarts the server whenever a project `.py`
     file changes. The same behaviour is available programmatically with
-    `app.run(reload=True)`. The file-watching runs in a supervisor process, so
+    [`app.run(reload=True)`](../reference/application.md#veloce.Veloce.run).
+    The file-watching runs in a supervisor process, so
     the served app itself carries no overhead — keep `--reload` off in
     production.
 
