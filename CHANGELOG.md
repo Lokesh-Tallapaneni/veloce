@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Resolve a handler's type hints once across route registration, response-contract inference and OpenAPI introspection so side-effecting metadata expressions such as `Depends(build_client())` run once per handler.
+- Resolve a handler's type hints once per registration, so `Depends(build_client())` in an annotation builds one client. ([#393](https://github.com/Lokesh-Tallapaneni/veloce/pull/393))
 
 ## [0.25.0] - 2026-12-24
 
