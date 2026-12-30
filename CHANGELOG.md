@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Resolve a handler's type hints once per registration, so `Depends(build_client())` in an annotation builds one client. ([#393](https://github.com/Lokesh-Tallapaneni/veloce/pull/393))
+- `app.openapi()` reuses the handler signatures read at registration instead of keeping a second copy. ([#394](https://github.com/Lokesh-Tallapaneni/veloce/pull/394))
 
 ## [0.25.0] - 2026-12-24
 

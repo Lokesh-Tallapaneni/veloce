@@ -809,6 +809,26 @@ _INSPECT_CACHE: weakref.WeakKeyDictionary[
 ] = weakref.WeakKeyDictionary()
 
 
+def inspect_callable(handler: Callable[..., Any]) -> tuple[inspect.Signature, dict[str, Any]]:
+    """Return `handler`'s signature and resolved type hints, memoised together.
+
+    Shared by `build_plan` and OpenAPI, so the docs reuse what registration read.
+    Raises whatever made either half unreadable; a failure is never cached.
+    """
+    try:
+        cached = _INSPECT_CACHE.get(handler)
+    except TypeError:
+        # An unhashable or non-weak-referenceable callable raises on the key.
+        cached = None
+    if cached is not None:
+        return cached
+
+    result = (inspect.signature(handler), resolve_type_hints(handler))
+    with contextlib.suppress(TypeError):
+        _INSPECT_CACHE[handler] = result
+    return result
+
+
 def _inspect_handler(
     handler: Callable[..., Any],
     path_params: frozenset[str] = _NO_PATH_PARAMS,
@@ -823,29 +843,15 @@ def _inspect_handler(
     default-value form.
     """
     try:
-        cached = _INSPECT_CACHE.get(handler)
-    except TypeError:
-        # An unhashable or non-weak-referenceable callable raises on the key.
-        cached = None
-    if cached is not None:
-        return cached
-
-    try:
-        sig = inspect.signature(handler)
-    except (TypeError, ValueError):
-        return None
-
-    try:
-        hints = resolve_type_hints(handler)
+        return inspect_callable(handler)
     except Exception as exc:
+        try:
+            sig = inspect.signature(handler)
+        except (TypeError, ValueError):
+            return None
         # `get_type_hints` is all-or-none, so one unresolvable annotation would
         # take a `Depends()` marker with it. Not cached: it varies by route.
         return sig, _salvage_hints(resolve_hint_target(handler), exc, path_params, sig.parameters)
-
-    result = (sig, hints)
-    with contextlib.suppress(TypeError):
-        _INSPECT_CACHE[handler] = result
-    return result
 
 
 def _callable_name(obj: Any) -> str:

@@ -18,6 +18,7 @@ quietly accepted under another.
 from __future__ import annotations
 
 import functools
+import inspect
 import typing
 import weakref
 from typing import Annotated
@@ -174,6 +175,32 @@ def test_a_functools_partial_handler_resolves_its_hints_once():
     assert _CLIENT_BUILDS == [1]
 
 
+def test_building_the_docs_reuses_the_registered_signature(monkeypatch):
+    """OpenAPI reads the inspection registration kept, for a dependency as well."""
+    app = Veloce(title="T", version="1")
+
+    async def current_page(page: int = 1) -> int:
+        return page
+
+    @app.get("/items/{item_id}")
+    async def read_item(item_id: int, page: int = Depends(current_page)) -> _PublicItem:
+        return _PublicItem(id=item_id)
+
+    inspected = []
+    real = inspect.signature
+
+    def counted(obj, *args, **kwargs):
+        inspected.append(obj)
+        return real(obj, *args, **kwargs)
+
+    monkeypatch.setattr(inspect, "signature", counted)
+    operation = app.openapi()["paths"]["/items/{item_id}"]["get"]
+
+    assert {p["name"] for p in operation["parameters"]} == {"item_id", "page"}
+    assert read_item not in inspected
+    assert current_page not in inspected
+
+
 def test_two_partials_over_one_function_get_their_own_signatures():
     """The key is the object handed in, not the function it unwraps to."""
 
@@ -214,6 +241,20 @@ def test_an_unresolvable_annotation_on_add_route_still_fails_closed():
         @app.get("/broken")
         async def broken(x: NoSuchName) -> _PublicItem:  # noqa: F821
             return _PublicItem(id=1)
+
+
+def test_the_docs_survive_an_annotation_that_does_not_resolve():
+    """An unresolved optional parameter is documented without its type."""
+    app = Veloce(title="T", version="1")
+
+    with pytest.warns(UserWarning, match="could not resolve"):
+
+        @app.get("/loose")
+        async def loose(limit: int = 5, extra: NoSuchName = None) -> dict:  # noqa: F821
+            return {}
+
+    operation = app.openapi()["paths"]["/loose"]["get"]
+    assert {p["name"] for p in operation["parameters"]} == {"limit", "extra"}
 
 
 def test_a_callable_that_cannot_be_weak_referenced_still_plans():
