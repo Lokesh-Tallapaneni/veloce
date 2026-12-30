@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import collections.abc
-import contextlib
 import copy
 import dataclasses
 import functools
 import inspect
 import logging
 import warnings
-import weakref
 from typing import TYPE_CHECKING, Any
 
 from veloce._constants import MIME_FORM_URLENCODED, MIME_JSON, MIME_MULTIPART_FORM_DATA
-from veloce._handler_plan import extract_annotated_marker, resolve_type_hints
+from veloce._handler_plan import extract_annotated_marker, inspect_callable
 from veloce._params import ParamBase
 from veloce._protocol_constants import HTTP_METHOD_QUERY
 from veloce._route_contract import RouteContract, iter_param_descriptors
@@ -44,11 +42,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from veloce.app import Veloce
 
 _logger = logging.getLogger(__name__)
-
-# Per-handler, weak-keyed memo of `inspect.signature` + `get_type_hints`.
-_HANDLER_INTRO_CACHE: weakref.WeakKeyDictionary[Any, tuple[Any, dict[str, Any]]] = (
-    weakref.WeakKeyDictionary()
-)
 
 # ── Introspection / merge helpers ──────────────────────────
 
@@ -83,33 +76,19 @@ def _grouped_model_properties(model: Any) -> dict[str, Any]:
 
 
 def _handler_intro(handler: Any) -> tuple[Any, dict[str, Any]]:
-    """Return `(signature, hints)` for `handler`, memoized per callable.
+    """Return `(signature, hints)` for `handler`, as registration read them.
 
-    `signature` is `None` when `inspect.signature` cannot introspect
-    the handler (built-ins, `functools.partial` chains with non-callable
-    `func`). `hints` falls back to `{}` on the same failure modes.
+    `signature` is `None` when `inspect.signature` cannot introspect the
+    handler, such as a built-in. `hints` is `{}` when either half is unreadable,
+    so one bad annotation does not fail the whole `/docs` build.
     """
     try:
-        cached = _HANDLER_INTRO_CACHE.get(handler)
-    except TypeError:
-        cached = None
-    if cached is not None:
-        return cached
-    try:
-        sig = inspect.signature(handler)
-    except (TypeError, ValueError):
-        sig = None
-    hints: dict[str, Any] = {}
-    try:
-        # Reuses the `include_extras=True` mapping `add_route` already resolved.
-        hints = resolve_type_hints(handler)
+        return inspect_callable(handler)
     except Exception:
-        # Degrades to no hints rather than failing the whole `/docs` build.
-        hints = {}
-    result = (sig, hints)
-    with contextlib.suppress(TypeError):
-        _HANDLER_INTRO_CACHE[handler] = result
-    return result
+        try:
+            return inspect.signature(handler), {}
+        except (TypeError, ValueError):
+            return None, {}
 
 
 def _param_marker(param: Any, hints: dict[str, Any]) -> Any:
