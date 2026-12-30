@@ -12,6 +12,7 @@ import contextlib
 import dataclasses
 import datetime as _datetime
 import decimal as _decimal
+import operator
 import types
 import typing
 import weakref
@@ -71,20 +72,48 @@ def resolve_return_model(handler: Callable[..., Any]) -> Any:
     return _base_return_model(_return_annotation(handler))
 
 
+def _strip_annotated(tp: Any) -> Any:
+    """Peel `Annotated[T, ...]` wrappers from a return annotation.
+
+    `resolve_type_hints` keeps `include_extras=True` so parameter markers in
+    `Annotated` metadata survive for `build_plan` and OpenAPI; peeling extras on
+    the return annotation preserves `Annotated[Model, Doc(...)]` as a response
+    contract without running `get_type_hints` a second time.
+    """
+    while get_origin(tp) is typing.Annotated:
+        tp = get_args(tp)[0]
+    origin = get_origin(tp)
+    if origin is list:
+        args = get_args(tp)
+        if args:
+            inner = _strip_annotated(args[0])
+            return types.GenericAlias(list, (inner,)) if inner is not args[0] else tp
+        return tp
+    if origin in (typing.Union, types.UnionType):
+        args = get_args(tp)
+        if args:
+            stripped = tuple(_strip_annotated(a) for a in args)
+            if stripped != args:
+                return operator.getitem(typing.Union, stripped)
+        return tp
+    return tp
+
+
 def _return_annotation(handler: Callable[..., Any]) -> Any:
     """Read the handler's resolved `return` annotation, or `None` if unreadable.
 
-    Resolved through `get_type_hints` so a `from __future__ import annotations`
-    string annotation still yields the real class.
+    Resolved through `resolve_type_hints` so a `from __future__ import
+    annotations` string annotation yields the real class and shares one
+    evaluation with `build_plan` and OpenAPI.
     """
     try:
-        # breaks _model_backend -> _internal -> encoders -> _model_backend
-        from veloce._internal import resolve_hint_target
+        # breaks _model_backend -> _handler_plan -> _model_backend cycle
+        from veloce._handler_plan import resolve_type_hints
 
-        hints = typing.get_type_hints(resolve_hint_target(handler))
+        hints = resolve_type_hints(handler)
     except Exception:
         return None
-    return hints.get("return")
+    return _strip_annotated(hints.get("return"))
 
 
 def _base_return_model(annotation: Any) -> Any:

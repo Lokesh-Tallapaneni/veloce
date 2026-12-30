@@ -11,11 +11,10 @@ import inspect
 import logging
 import warnings
 import weakref
-from typing import TYPE_CHECKING, Any, get_type_hints
+from typing import TYPE_CHECKING, Any
 
 from veloce._constants import MIME_FORM_URLENCODED, MIME_JSON, MIME_MULTIPART_FORM_DATA
-from veloce._handler_plan import extract_annotated_marker
-from veloce._internal import resolve_hint_target
+from veloce._handler_plan import extract_annotated_marker, resolve_type_hints
 from veloce._params import ParamBase
 from veloce._protocol_constants import HTTP_METHOD_QUERY
 from veloce._route_contract import RouteContract, iter_param_descriptors
@@ -101,15 +100,12 @@ def _handler_intro(handler: Any) -> tuple[Any, dict[str, Any]]:
     except (TypeError, ValueError):
         sig = None
     hints: dict[str, Any] = {}
-    # The same target the resolver reads; `handler` itself misses a class handler.
-    hint_target = resolve_hint_target(handler)
-    if hasattr(hint_target, "__annotations__"):
-        try:
-            # `include_extras=True` keeps the PEP 593 metadata a marker lives in.
-            hints = get_type_hints(hint_target, include_extras=True)
-        except Exception:
-            # Degrades to no hints rather than failing the whole `/docs` build.
-            hints = {}
+    try:
+        # Reuses the `include_extras=True` mapping `add_route` already resolved.
+        hints = resolve_type_hints(handler)
+    except Exception:
+        # Degrades to no hints rather than failing the whole `/docs` build.
+        hints = {}
     result = (sig, hints)
     with contextlib.suppress(TypeError):
         _HANDLER_INTRO_CACHE[handler] = result

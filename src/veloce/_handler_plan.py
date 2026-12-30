@@ -772,6 +772,37 @@ def _subgraph_reads_scopes(plan: HandlerPlan | None, seen_plans: set[int]) -> bo
     return False
 
 
+#: Memoised per unwrapped hint target; shared with `_model_backend` and `openapi`.
+_HINTS_CACHE: weakref.WeakKeyDictionary[Any, dict[str, Any]] = weakref.WeakKeyDictionary()
+
+
+def resolve_type_hints(handler: Callable[..., Any]) -> dict[str, Any]:
+    """Return `handler`'s resolved type hints with `Annotated` metadata intact.
+
+    Keyed weakly on the underlying function (`resolve_hint_target(handler)`,
+    unwrapping a bound method's `__func__` for the key), so response-contract
+    inference, `build_plan`, MCP output schemas and OpenAPI introspection share
+    one `get_type_hints` evaluation per callable - including across partials or
+    slotted callable instances sharing one function. Failures are not cached,
+    so `_inspect_handler`'s `path_params`-sensitive salvage and callers that
+    degrade to `None` or `{}` each run their own error branch.
+    """
+    hint_target: Any = resolve_hint_target(handler)
+    cache_key: Any = hint_target.__func__ if inspect.ismethod(hint_target) else hint_target
+    try:
+        cached = _HINTS_CACHE.get(cache_key)
+    except TypeError:
+        # A builtin or other non-weak-referenceable target raises on the key.
+        cached = None
+    if cached is not None:
+        return cached
+
+    hints = get_type_hints(hint_target, include_extras=True)
+    with contextlib.suppress(TypeError):
+        _HINTS_CACHE[cache_key] = hints
+    return hints
+
+
 #: Memoised per handler; a caller mutating `__annotations__` needs a fresh one.
 _INSPECT_CACHE: weakref.WeakKeyDictionary[
     Callable[..., Any], tuple[inspect.Signature, dict[str, Any]]
@@ -804,14 +835,12 @@ def _inspect_handler(
     except (TypeError, ValueError):
         return None
 
-    hint_target: Any = resolve_hint_target(handler)
-
     try:
-        hints = get_type_hints(hint_target, include_extras=True)
+        hints = resolve_type_hints(handler)
     except Exception as exc:
         # `get_type_hints` is all-or-none, so one unresolvable annotation would
         # take a `Depends()` marker with it. Not cached: it varies by route.
-        return sig, _salvage_hints(hint_target, exc, path_params, sig.parameters)
+        return sig, _salvage_hints(resolve_hint_target(handler), exc, path_params, sig.parameters)
 
     result = (sig, hints)
     with contextlib.suppress(TypeError):
