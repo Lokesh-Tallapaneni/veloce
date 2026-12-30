@@ -322,18 +322,17 @@ def test_salvaging_an_annotation_evaluates_its_metadata_expressions():
 
 
 def test_a_healthy_annotation_does_not_reach_the_salvage_path():
-    """NEGATIVE: a resolvable annotation must not be evaluated a third time.
+    """NEGATIVE: a resolvable annotation must not be evaluated more than once.
 
     Under PEP 563 the annotation is a string, so its metadata expression runs
-    whenever something evaluates it. Registration already evaluates it twice,
-    from two independent call sites on the *success* path -
-    `resolve_response_contract` and `build_plan` - which is recorded separately
-    as its own finding.
+    whenever something evaluates it. Registration shares one resolved hints
+    mapping across `resolve_response_contract` and `build_plan`.
 
-    What this test pins is the boundary: the salvage path adds no further
-    evaluation for a handler whose annotations all resolve, because it runs
-    only from the failure branch of `get_type_hints`. A third call here would
-    mean the placeholder evaluation had escaped onto the healthy path.
+    What this test pins is the boundary: neither route registration nor the
+    salvage path adds a second evaluation for a handler whose annotations all
+    resolve. A second call here would mean either the placeholder evaluation
+    had escaped onto the healthy path or registration had resolved the
+    signature twice.
     """
     _GUARD_CALLS.clear()
     app = Veloce()
@@ -345,7 +344,7 @@ def test_a_healthy_annotation_does_not_reach_the_salvage_path():
         async def healthy(dep: Annotated[str, _build_guard()] = "x"):
             return {}
 
-    assert _GUARD_CALLS == ["ran", "ran"]
+    assert _GUARD_CALLS == ["ran"]
 
 
 # ── the refusal is not registration-only ─────────────────────────────
